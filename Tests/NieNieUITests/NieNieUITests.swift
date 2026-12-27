@@ -311,6 +311,7 @@ final class NieNieUITests: XCTestCase {
         ])
 
         _ = waitForElement("sheet.vault.root", in: proVaultApp)
+        _ = waitForElement("vault.playlists.strip", in: proVaultApp)
         try await captureScreenshot(named: "16_vault_pro_22_grid_zh")
     }
 }

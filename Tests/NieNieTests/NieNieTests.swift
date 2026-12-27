@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import SceneKit
 import SwiftUI
@@ -161,6 +162,89 @@ private func parsePNGDimensions(_ data: Data) -> (width: Int, height: Int)? {
     let width = (Int(bytes[16]) << 24) | (Int(bytes[17]) << 16) | (Int(bytes[18]) << 8) | Int(bytes[19])
     let height = (Int(bytes[20]) << 24) | (Int(bytes[21]) << 16) | (Int(bytes[22]) << 8) | Int(bytes[23])
     return (width, height)
+}
+
+private func averageImageRGB(_ image: UIImage) -> (r: Double, g: Double, b: Double)? {
+    guard let cgImage = image.cgImage else { return nil }
+    let width = min(64, max(1, cgImage.width))
+    let height = min(64, max(1, cgImage.height))
+    var bytes = [UInt8](repeating: 0, count: width * height * 4)
+    guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+    let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+    guard let ctx = CGContext(
+        data: &bytes,
+        width: width,
+        height: height,
+        bitsPerComponent: 8,
+        bytesPerRow: width * 4,
+        space: colorSpace,
+        bitmapInfo: bitmapInfo
+    ) else {
+        return nil
+    }
+    ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+    let pixelCount = Double(width * height)
+    var sumR = 0.0
+    var sumG = 0.0
+    var sumB = 0.0
+    for idx in 0..<(width * height) {
+        let base = idx * 4
+        sumR += Double(bytes[base]) / 255.0
+        sumG += Double(bytes[base + 1]) / 255.0
+        sumB += Double(bytes[base + 2]) / 255.0
+    }
+    return (sumR / pixelCount, sumG / pixelCount, sumB / pixelCount)
+}
+
+private func averageGrayscale(_ image: UIImage) -> Double? {
+    guard let cgImage = image.cgImage else { return nil }
+    let width = min(64, max(1, cgImage.width))
+    let height = min(64, max(1, cgImage.height))
+    var bytes = [UInt8](repeating: 0, count: width * height)
+    let colorSpace = CGColorSpaceCreateDeviceGray()
+    guard let ctx = CGContext(
+        data: &bytes,
+        width: width,
+        height: height,
+        bitsPerComponent: 8,
+        bytesPerRow: width,
+        space: colorSpace,
+        bitmapInfo: CGImageAlphaInfo.none.rawValue
+    ) else {
+        return nil
+    }
+    ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+    var sum = 0.0
+    for byte in bytes {
+        sum += Double(byte) / 255.0
+    }
+    return sum / Double(width * height)
+}
+
+private struct DeterministicPRNG: Sendable {
+    private var state: UInt64
+
+    init(seed: UInt64) {
+        self.state = seed == 0 ? 0x9E37_79B9_7F4A_7C15 : seed
+    }
+
+    mutating func nextUInt64() -> UInt64 {
+        state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+        return state
+    }
+
+    mutating func nextInt(upperBound: Int) -> Int {
+        guard upperBound > 0 else { return 0 }
+        return Int(nextUInt64() % UInt64(upperBound))
+    }
+
+    mutating func nextUnitDouble() -> Double {
+        Double(nextUInt64() >> 11) / Double(UInt64(1) << 53)
+    }
+
+    mutating func nextSignedUnitDouble() -> Double {
+        nextUnitDouble() * 2.0 - 1.0
+    }
 }
 
 private func makeSampleRecord(
@@ -480,11 +564,12 @@ final class NieNieTests: XCTestCase {
         XCTAssertEqual(GraphicsQualityTier.studioAA.qualityIndex, 2)
     }
 
-    func testCatalog_26_DefaultChangelogNonEmptyBilingualAndVersion192() throws {
+    func testCatalog_26_DefaultChangelogNonEmptyBilingualAndVersion292() throws {
         let log = NieNieCatalog.defaultChangelog()
         XCTAssertFalse(log.isEmpty)
         let first = try XCTUnwrap(log.first)
-        XCTAssertEqual(first.version, "1.92")
+        XCTAssertEqual(first.version, "2.92")
+        XCTAssertTrue(log.contains(where: { $0.version == "1.92" }))
         XCTAssertTrue(log.contains(where: { $0.version == "1.32" }))
         XCTAssertFalse(first.headlineZH.isEmpty)
         XCTAssertFalse(first.headlineEN.isEmpty)
@@ -3037,8 +3122,8 @@ final class NieNieTests: XCTestCase {
     func testWave3_04_DefaultChangelogIncludes192Through100NewestFirst() throws {
         let log = NieNieCatalog.defaultChangelog()
         let versions = log.map { $0.version }
-        XCTAssertEqual(versions, ["1.92", "1.72", "1.52", "1.32", "1.00"])
-        XCTAssertEqual(try XCTUnwrap(log.first).version, "1.92")
+        XCTAssertEqual(versions, ["2.92", "2.60", "2.28", "1.92", "1.72", "1.52", "1.32", "1.00"])
+        XCTAssertEqual(try XCTUnwrap(log.first).version, "2.92")
         XCTAssertEqual(try XCTUnwrap(log.last).version, "1.00")
     }
 
@@ -3842,5 +3927,975 @@ final class NieNieTests: XCTestCase {
             controller.stepSimulation(dt: 1.0 / 60.0)
         }
         controller.detach()
+    }
+
+    // =========================================================================
+    // MARK: - SECTION G: Wave 4 (R093-R192, v2.92) Curated ASMR Playlists,
+    //                  Visual Audit Guards, Monograph 2.0, Red-Team Fuzzing
+    //                  & Swift 6 Concurrency Stress (41 Tests)
+    // =========================================================================
+
+    func testWave4_01_PlaylistPresetsHaveExactFourCasesInCanonicalOrderAndCodable() throws {
+        let all = ASMRPlaylistPreset.allCases
+        XCTAssertEqual(all, [.frostChill, .sweetHoney, .deepSleep, .bladeMaster])
+        XCTAssertEqual(all.count, 4)
+        XCTAssertEqual(Set(all.map { $0.id }).count, 4)
+
+        let encoder = JSONEncoder()
+        let decoder = JSONDecoder()
+        for preset in all {
+            let encoded = try encoder.encode(preset)
+            let decoded = try decoder.decode(ASMRPlaylistPreset.self, from: encoded)
+            XCTAssertEqual(decoded, preset)
+        }
+    }
+
+    func testWave4_02_EveryPlaylistHasFiveValidUniqueSpecimenIDs() {
+        for preset in ASMRPlaylistPreset.allCases {
+            XCTAssertEqual(preset.specimenIDs.count, 5, "Playlist \(preset.rawValue) must contain 5 specimens")
+            XCTAssertEqual(Set(preset.specimenIDs).count, 5, "Playlist \(preset.rawValue) has duplicate specimen IDs")
+            let resolved = preset.resolvedSpecimens()
+            XCTAssertEqual(resolved.count, 5, "Playlist \(preset.rawValue) contains unresolved specimen ID")
+            XCTAssertEqual(resolved.map { $0.id }, preset.specimenIDs)
+        }
+    }
+
+    func testWave4_03_FirstSpecimenInEveryPlaylistIsAlwaysFree() throws {
+        let expectedFirstIDs: [(ASMRPlaylistPreset, String)] = [
+            (.frostChill, "frozen_grape"),
+            (.sweetHoney, "raw_honeycomb"),
+            (.deepSleep, "velvet_pressed_powder"),
+            (.bladeMaster, "raw_honeycomb")
+        ]
+
+        for (preset, expectedFirstID) in expectedFirstIDs {
+            let resolved = preset.resolvedSpecimens()
+            let first = try XCTUnwrap(resolved.first)
+            XCTAssertEqual(first.id, expectedFirstID)
+            XCTAssertTrue(first.isFree, "First specimen '\(first.id)' in \(preset.rawValue) must be Free")
+            XCTAssertNil(first.iapProductID)
+            XCTAssertEqual(first.priceUSD, 0.0, accuracy: 0.0001)
+        }
+    }
+
+    func testWave4_04_PlaylistsHaveDistinctAccentHexAndSymbolName() {
+        let all = ASMRPlaylistPreset.allCases
+        let hexes = all.map { $0.accentHex }
+        let symbols = all.map { $0.symbolName }
+
+        XCTAssertEqual(Set(hexes).count, 4, "Every playlist must have a distinct accentHex")
+        XCTAssertTrue(hexes.allSatisfy { $0 > 0 })
+        XCTAssertEqual(Set(symbols).count, 4, "Every playlist must have a distinct SF Symbol")
+        XCTAssertTrue(symbols.allSatisfy { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false })
+    }
+
+    func testWave4_05_PlaylistsHaveNonEmptyBilingualTitlesAndSubtitles() {
+        for preset in ASMRPlaylistPreset.allCases {
+            XCTAssertFalse(preset.titleZH.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            XCTAssertFalse(preset.titleEN.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            XCTAssertFalse(preset.subtitleZH.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            XCTAssertFalse(preset.subtitleEN.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+            XCTAssertEqual(preset.title(.zhHans), preset.titleZH)
+            XCTAssertEqual(preset.title(.en), preset.titleEN)
+            XCTAssertEqual(preset.subtitle(.zhHans), preset.subtitleZH)
+            XCTAssertEqual(preset.subtitle(.en), preset.subtitleEN)
+            XCTAssertEqual(preset.title(isChinese: true), preset.titleZH)
+            XCTAssertEqual(preset.title(isChinese: false), preset.titleEN)
+            XCTAssertEqual(preset.subtitle(isChinese: true), preset.subtitleZH)
+            XCTAssertEqual(preset.subtitle(isChinese: false), preset.subtitleEN)
+        }
+    }
+
+    func testWave4_06_PlaylistPreferredEQRawValueMapsToValidBinauralEQPreset() throws {
+        var coveredEQ = Set<BinauralEQPreset>()
+        for preset in ASMRPlaylistPreset.allCases {
+            let eq = try XCTUnwrap(
+                BinauralEQPreset(rawValue: preset.preferredEQRawValue),
+                "Playlist \(preset.rawValue) preferredEQRawValue '\(preset.preferredEQRawValue)' is invalid"
+            )
+            coveredEQ.insert(eq)
+        }
+        XCTAssertEqual(coveredEQ, Set(BinauralEQPreset.allCases))
+        XCTAssertEqual(BinauralEQPreset(rawValue: ASMRPlaylistPreset.frostChill.preferredEQRawValue), .subZeroCrisp)
+        XCTAssertEqual(BinauralEQPreset(rawValue: ASMRPlaylistPreset.sweetHoney.preferredEQRawValue), .standardMacro)
+        XCTAssertEqual(BinauralEQPreset(rawValue: ASMRPlaylistPreset.deepSleep.preferredEQRawValue), .deepRelaxBass)
+        XCTAssertEqual(BinauralEQPreset(rawValue: ASMRPlaylistPreset.bladeMaster.preferredEQRawValue), .ultraCloseWhisper)
+    }
+
+    func testWave4_07_PlaylistDeepLinkURLHasNieNieSchemeAndPlaylistHost() {
+        for preset in ASMRPlaylistPreset.allCases {
+            let url = preset.deepLinkURL
+            XCTAssertEqual(url.scheme, "nienie")
+            XCTAssertEqual(url.host, "playlist")
+            let pathSegments = url.pathComponents.filter { $0 != "/" && $0.isEmpty == false }
+            XCTAssertEqual(pathSegments, [preset.rawValue])
+            XCTAssertEqual(url.absoluteString, "nienie://playlist/\(preset.rawValue)")
+        }
+    }
+
+    func testWave4_08_CatalogPlaylistLookupRoundTripsAndRejectsInvalid() {
+        for preset in ASMRPlaylistPreset.allCases {
+            XCTAssertEqual(NieNieCatalog.playlist(for: preset.rawValue), preset)
+            XCTAssertEqual(NieNieCatalog.playlist(for: "  \(preset.rawValue.uppercased())  "), preset)
+            XCTAssertEqual(NieNieCatalog.playlist(for: preset.rawValue.lowercased()), preset)
+        }
+        XCTAssertNil(NieNieCatalog.playlist(for: ""))
+        XCTAssertNil(NieNieCatalog.playlist(for: "   \n\t  "))
+        XCTAssertNil(NieNieCatalog.playlist(for: "nonexistent_playlist"))
+        XCTAssertNil(NieNieCatalog.playlist(for: "frost_chill"))
+    }
+
+    func testWave4_09_DailyFeaturedPlaylistDeterministicAndCyclesAllFour() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+
+        // Determinism on same UTC date
+        let anchor = try makeUTCDate(year: 2026, month: 12, day: 27)
+        let firstCall = NieNieCatalog.dailyFeaturedPlaylist(on: anchor)
+        let secondCall = NieNieCatalog.dailyFeaturedPlaylist(on: anchor)
+        XCTAssertEqual(firstCall, secondCall)
+
+        // Cycles all 4 playlists across 4 consecutive days crossing year boundary (Dec 30 -> Jan 2)
+        let yearEndStart = try makeUTCDate(year: 2026, month: 12, day: 30)
+        var seen = Set<ASMRPlaylistPreset>()
+        for offset in 0..<4 {
+            let day = try XCTUnwrap(calendar.date(byAdding: .day, value: offset, to: yearEndStart))
+            seen.insert(NieNieCatalog.dailyFeaturedPlaylist(on: day))
+        }
+        XCTAssertEqual(seen, Set(ASMRPlaylistPreset.allCases))
+
+        // Repeats every 4 days deterministically
+        let plus4 = try XCTUnwrap(calendar.date(byAdding: .day, value: 4, to: anchor))
+        let plus8 = try XCTUnwrap(calendar.date(byAdding: .day, value: 8, to: anchor))
+        XCTAssertEqual(NieNieCatalog.dailyFeaturedPlaylist(on: plus4), firstCall)
+        XCTAssertEqual(NieNieCatalog.dailyFeaturedPlaylist(on: plus8), firstCall)
+    }
+
+    func testWave4_10_DefaultChangelogHasEightNewestFirstEntriesFrom292To100() throws {
+        let log = NieNieCatalog.defaultChangelog()
+        XCTAssertEqual(log.count, 8)
+        XCTAssertEqual(
+            log.map { $0.version },
+            ["2.92", "2.60", "2.28", "1.92", "1.72", "1.52", "1.32", "1.00"]
+        )
+        XCTAssertEqual(try XCTUnwrap(log.first).version, "2.92")
+        XCTAssertEqual(try XCTUnwrap(log.last).version, "1.00")
+
+        for entry in log {
+            XCTAssertEqual(entry.releaseDateISO.count, 10)
+            XCTAssertFalse(entry.headlineZH.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            XCTAssertFalse(entry.headlineEN.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            XCTAssertGreaterThanOrEqual(entry.highlightsZH.count, 3)
+            XCTAssertGreaterThanOrEqual(entry.highlightsEN.count, 3)
+        }
+    }
+
+    @MainActor
+    func testWave4_11_ViewModelStartPlaylistFrostChillConfiguresStateEQAndEndlessFlow() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+        XCTAssertNil(vm.activePlaylist)
+        XCTAssertEqual(vm.playlistCursorIndex, 0)
+
+        vm.startPlaylist(.frostChill)
+        XCTAssertEqual(vm.activePlaylist, .frostChill)
+        XCTAssertEqual(vm.playlistCursorIndex, 0)
+        XCTAssertTrue(vm.endlessFlowEnabled)
+        XCTAssertEqual(vm.eqPreset, .subZeroCrisp)
+        XCTAssertEqual(vm.audioEngine.currentEQPreset, .subZeroCrisp)
+        XCTAssertEqual(vm.selectedSpecimen.id, "frozen_grape")
+        XCTAssertEqual(vm.activeTool, vm.selectedSpecimen.primaryTool)
+    }
+
+    @MainActor
+    func testWave4_12_ViewModelAdvancePlaylistNextCyclesUnlockedSpecimensCarryingCombo() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+
+        vm.startPlaylist(.frostChill)
+        XCTAssertEqual(vm.selectedSpecimen.id, "frozen_grape")
+
+        // Build combo on frozen_grape
+        for _ in 0..<4 {
+            vm.triggerPrimaryAction()
+        }
+        let comboBeforeAdvance = vm.session.comboCount
+        XCTAssertGreaterThan(comboBeforeAdvance, 0)
+
+        // Advance #1 -> crystal_ice_cube (free, index 1) carrying combo
+        vm.advancePlaylistNext()
+        XCTAssertEqual(vm.selectedSpecimen.id, "crystal_ice_cube")
+        XCTAssertEqual(vm.playlistCursorIndex, 1)
+        XCTAssertEqual(vm.session.comboCount, comboBeforeAdvance)
+        XCTAssertFalse(vm.session.isDestroyed)
+        XCTAssertEqual(vm.session.fractureProgress, 0.0, accuracy: 0.0001)
+
+        // Advance #2 -> candied_hawthorn (free, index 2) carrying combo
+        vm.advancePlaylistNext()
+        XCTAssertEqual(vm.selectedSpecimen.id, "candied_hawthorn")
+        XCTAssertEqual(vm.playlistCursorIndex, 2)
+        XCTAssertEqual(vm.session.comboCount, comboBeforeAdvance)
+
+        // Advance #3 -> wraps circularly back to frozen_grape (skipping locked Pro items 3 & 4)
+        vm.advancePlaylistNext()
+        XCTAssertEqual(vm.selectedSpecimen.id, "frozen_grape")
+        XCTAssertEqual(vm.playlistCursorIndex, 0)
+        XCTAssertEqual(vm.session.comboCount, comboBeforeAdvance)
+    }
+
+    @MainActor
+    func testWave4_13_ViewModelAdvancePlaylistNextVisitsAllFiveWhenVaultUnlocked() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false, isUITesting: true)
+        vm.handleLaunchArguments(["--uitest-no-audio", "--uitest-unlock-all"])
+        XCTAssertEqual(vm.unlockedCount, 34)
+
+        vm.startPlaylist(.frostChill)
+        var visited: [String] = [vm.selectedSpecimen.id]
+        for _ in 0..<4 {
+            vm.advancePlaylistNext()
+            visited.append(vm.selectedSpecimen.id)
+        }
+        XCTAssertEqual(visited, ASMRPlaylistPreset.frostChill.specimenIDs)
+
+        // Wraps cleanly back to index 0
+        vm.advancePlaylistNext()
+        XCTAssertEqual(vm.selectedSpecimen.id, "frozen_grape")
+        XCTAssertEqual(vm.playlistCursorIndex, 0)
+    }
+
+    @MainActor
+    func testWave4_14_ViewModelStopPlaylistClearsActivePlaylistAndMakesAdvanceSafeNoOp() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+
+        vm.startPlaylist(.sweetHoney)
+        vm.advancePlaylistNext()
+        let specimenBeforeStop = vm.selectedSpecimen.id
+        XCTAssertEqual(vm.activePlaylist, .sweetHoney)
+
+        vm.stopPlaylist()
+        XCTAssertNil(vm.activePlaylist)
+        XCTAssertEqual(vm.playlistCursorIndex, 0)
+
+        // Calling advancePlaylistNext when stopped does not mutate selected specimen
+        vm.advancePlaylistNext()
+        XCTAssertNil(vm.activePlaylist)
+        XCTAssertEqual(vm.selectedSpecimen.id, specimenBeforeStop)
+    }
+
+    @MainActor
+    func testWave4_15_ViewModelDeepLinkPlaylistSweetHoneyStartsMix() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+        vm.setSheetHostMounted(true)
+
+        let url = try XCTUnwrap(URL(string: "nienie://playlist/sweetHoney"))
+        vm.handleDeepLink(url)
+
+        XCTAssertEqual(vm.activePlaylist, .sweetHoney)
+        XCTAssertTrue(vm.endlessFlowEnabled)
+        XCTAssertEqual(vm.eqPreset, .standardMacro)
+        XCTAssertEqual(vm.selectedSpecimen.id, "raw_honeycomb")
+    }
+
+    @MainActor
+    func testWave4_16_ViewModelDeepLinkPlaylistBladeMasterStartsMix() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+        vm.setSheetHostMounted(true)
+
+        let url = try XCTUnwrap(URL(string: "nienie://playlist/bladeMaster"))
+        vm.handleDeepLink(url)
+
+        XCTAssertEqual(vm.activePlaylist, .bladeMaster)
+        XCTAssertTrue(vm.endlessFlowEnabled)
+        XCTAssertEqual(vm.eqPreset, .ultraCloseWhisper)
+        XCTAssertEqual(vm.selectedSpecimen.id, "raw_honeycomb")
+    }
+
+    @MainActor
+    func testWave4_17_ViewModelInvalidPlaylistDeepLinkOpensVaultSafely() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+        vm.setSheetHostMounted(true)
+
+        let invalidURL = try XCTUnwrap(URL(string: "nienie://playlist/invalid_mix_slug"))
+        vm.handleDeepLink(invalidURL)
+
+        XCTAssertNil(vm.activePlaylist)
+        XCTAssertEqual(vm.activeSheet, .specimenVault)
+    }
+
+    @MainActor
+    func testWave4_18_ViewModelLaunchArgPlaylistDeepSleepInitializesMix() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false, isUITesting: true)
+        vm.handleLaunchArguments([
+            "--uitest-no-audio",
+            "--uitest-playlist=deepSleep"
+        ])
+
+        XCTAssertEqual(vm.activePlaylist, .deepSleep)
+        XCTAssertTrue(vm.endlessFlowEnabled)
+        XCTAssertEqual(vm.eqPreset, .deepRelaxBass)
+        XCTAssertEqual(vm.audioEngine.currentEQPreset, .deepRelaxBass)
+        XCTAssertEqual(vm.selectedSpecimen.id, "velvet_pressed_powder")
+        XCTAssertTrue(try directoryContents(at: dir).isEmpty)
+    }
+
+    @MainActor
+    func testWave4_19_ViewModelManualUnrelatedSpecimenSelectionClearsActivePlaylist() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+
+        vm.startPlaylist(.frostChill)
+        XCTAssertEqual(vm.activePlaylist, .frostChill)
+
+        // Selecting a specimen that IS inside .frostChill updates cursor and keeps playlist active
+        let ice = try XCTUnwrap(NieNieCatalog.specimen(id: "crystal_ice_cube"))
+        vm.selectSpecimen(ice)
+        XCTAssertEqual(vm.activePlaylist, .frostChill)
+        XCTAssertEqual(vm.playlistCursorIndex, 1)
+        XCTAssertEqual(vm.selectedSpecimen.id, "crystal_ice_cube")
+
+        // Selecting an unrelated free specimen clears activePlaylist cleanly
+        let bubble = try XCTUnwrap(NieNieCatalog.specimen(id: "tactile_bubble_wrap"))
+        vm.selectSpecimen(bubble)
+        XCTAssertNil(vm.activePlaylist)
+        XCTAssertEqual(vm.playlistCursorIndex, 0)
+        XCTAssertEqual(vm.selectedSpecimen.id, "tactile_bubble_wrap")
+    }
+
+    @MainActor
+    func testWave4_20_ViewModelPlaylistAdvancementNeverUnlocksLockedProSpecimens() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+        XCTAssertEqual(vm.unlockedCount, 12)
+        XCTAssertFalse(vm.entitlements.allAccessVaultUnlocked)
+
+        for preset in ASMRPlaylistPreset.allCases {
+            vm.startPlaylist(preset)
+            for _ in 0..<8 {
+                XCTAssertTrue(
+                    vm.selectedSpecimen.isFree,
+                    "Playlist \(preset.rawValue) must never select locked Pro specimen '\(vm.selectedSpecimen.id)' without entitlement"
+                )
+                XCTAssertTrue(vm.isSpecimenUnlocked(vm.selectedSpecimen))
+                XCTAssertEqual(vm.unlockedCount, 12)
+                XCTAssertFalse(vm.entitlements.allAccessVaultUnlocked)
+                XCTAssertTrue(vm.entitlements.unlockedProductIDs.isEmpty)
+                vm.advancePlaylistNext()
+            }
+        }
+
+        // Shattering inside an active playlist & tapping primary action advances strictly to next unlocked item
+        vm.startPlaylist(.frostChill)
+        let firstID = vm.selectedSpecimen.id
+        for _ in 0..<18 {
+            vm.triggerPrimaryAction()
+            if vm.session.isDestroyed { break }
+        }
+        XCTAssertTrue(vm.session.isDestroyed)
+        vm.triggerPrimaryAction()
+        XCTAssertFalse(vm.session.isDestroyed)
+        XCTAssertNotEqual(vm.selectedSpecimen.id, firstID)
+        XCTAssertTrue(vm.selectedSpecimen.isFree)
+        XCTAssertEqual(vm.unlockedCount, 12)
+    }
+
+    func testWave4_21_EndlessFlowLocalizationNeverContainsDuplicateUnicodeInfinity() {
+        for lang in [NieNieLanguage.zhHans, NieNieLanguage.en] {
+            let settingsLabel = NieNieL10n.Settings.endlessFlowToggle(lang)
+            let hudShort = NieNieL10n.HUD.endlessShort(lang)
+            let hudToast = NieNieL10n.HUD.endlessAutoRefillToast(18, lang)
+
+            XCTAssertFalse(settingsLabel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            XCTAssertFalse(settingsLabel.contains("∞"), "Settings.endlessFlowToggle must never contain Unicode '∞' alongside SF Symbol infinity")
+            XCTAssertFalse(hudShort.contains("∞"), "HUD.endlessShort must never contain Unicode '∞'")
+            XCTAssertFalse(hudToast.contains("∞"), "HUD.endlessAutoRefillToast must never contain Unicode '∞'")
+        }
+    }
+
+    func testWave4_22_PlaylistLocalizationNamespaceNonEmptyInZHAndEN() {
+        for lang in [NieNieLanguage.zhHans, NieNieLanguage.en] {
+            XCTAssertFalse(NieNieL10n.Playlist.sectionTitle(lang).isEmpty)
+            XCTAssertFalse(NieNieL10n.Playlist.activeBadge(lang).isEmpty)
+            XCTAssertFalse(NieNieL10n.Playlist.nextTrack(lang).isEmpty)
+            XCTAssertFalse(NieNieL10n.Playlist.stopMix(lang).isEmpty)
+            XCTAssertFalse(NieNieL10n.Playlist.tracksCount(5, lang).isEmpty)
+            XCTAssertTrue(NieNieL10n.Playlist.tracksCount(5, lang).contains("5"))
+            XCTAssertTrue(NieNieL10n.Playlist.tracksCount(-3, lang).contains("0"))
+        }
+        XCTAssertNotEqual(NieNieL10n.Playlist.sectionTitle(.zhHans), NieNieL10n.Playlist.sectionTitle(.en))
+    }
+
+    func testWave4_23_MonographLocalizationNamespaceNonEmptyInZHAndEN() {
+        for lang in [NieNieLanguage.zhHans, NieNieLanguage.en] {
+            XCTAssertFalse(NieNieL10n.Monograph.binauralBalance(lang).isEmpty)
+            XCTAssertFalse(NieNieL10n.Monograph.eqProfileLabel(lang).isEmpty)
+            XCTAssertFalse(NieNieL10n.Monograph.leftChannel(lang).isEmpty)
+            XCTAssertFalse(NieNieL10n.Monograph.rightChannel(lang).isEmpty)
+        }
+        XCTAssertNotEqual(NieNieL10n.Monograph.binauralBalance(.zhHans), NieNieL10n.Monograph.binauralBalance(.en))
+        XCTAssertNotEqual(NieNieL10n.Monograph.eqProfileLabel(.zhHans), NieNieL10n.Monograph.eqProfileLabel(.en))
+    }
+
+    func testWave4_24_SceneControllerSatisfactionJarIsTranslucentForTesting() {
+        XCTAssertTrue(NieNieSceneController.satisfactionJarIsTranslucentForTesting())
+    }
+
+    func testWave4_25_SceneControllerWalnutRollerUsesUnifiedAssemblyForTesting() {
+        XCTAssertTrue(NieNieSceneController.walnutRollerUsesUnifiedAssemblyForTesting())
+    }
+
+    @MainActor
+    func testWave4_26_SceneControllerFacetedShardVertexCountRemains36() {
+        XCTAssertEqual(NieNieSceneController.facetedShardVertexCountForTesting(), 36)
+    }
+
+    func testWave4_27_MidnightSlateStudioMaterialIsGroundedDarkCharcoalNotSilverWhite() throws {
+        ProceduralASMRTextures.clearCache()
+        let slate = ProceduralASMRTextures.textureSet(for: .midnightSlate, quality: 0)
+        let slateRGB = try XCTUnwrap(averageImageRGB(slate.diffuse))
+        let slateLuma = 0.2126 * slateRGB.r + 0.7152 * slateRGB.g + 0.0722 * slateRGB.b
+        let slateRoughness = try XCTUnwrap(averageGrayscale(slate.roughness))
+
+        XCTAssertLessThan(slateLuma, 0.28, "Midnight Slate plinth must be rich dark charcoal, not bright silver-white (luma=\(slateLuma))")
+        XCTAssertGreaterThan(slateLuma, 0.04, "Midnight Slate plinth must retain textured charcoal detail")
+        XCTAssertLessThanOrEqual(slate.metalness, 0.05)
+        XCTAssertGreaterThanOrEqual(slateRoughness, 0.62, "Midnight Slate plinth must stay matte honed charcoal")
+        XCTAssertTrue((0.08...0.32).contains(slate.normalIntensity))
+
+        let hinoki = ProceduralASMRTextures.textureSet(for: .kyotoHinoki, quality: 0)
+        let hinokiRGB = try XCTUnwrap(averageImageRGB(hinoki.diffuse))
+        let hinokiLuma = 0.2126 * hinokiRGB.r + 0.7152 * hinokiRGB.g + 0.0722 * hinokiRGB.b
+        XCTAssertGreaterThan(hinokiRGB.r, hinokiRGB.g)
+        XCTAssertGreaterThan(hinokiRGB.g, hinokiRGB.b)
+        XCTAssertLessThan(hinokiLuma, 0.75, "Kyoto Hinoki must stay warm honey-cedar without white blowout")
+        ProceduralASMRTextures.clearCache()
+    }
+
+    func testWave4_28_JewelSpecimensSugarGlazeAndCrystalMineralZeroEmissionAndBoundedLRU() throws {
+        ProceduralASMRTextures.clearCache()
+        let jewelIDs = ["candied_hawthorn", "kohakutou_crystal", "rose_quartz_geode"]
+        for id in jewelIDs {
+            let specimen = try XCTUnwrap(NieNieCatalog.specimen(id: id))
+            let outer = ProceduralASMRTextures.makeSpecimenMaterial(for: specimen, crackIntensity: 0.45, quality: 0)
+            let inner = ProceduralASMRTextures.makeSpecimenInnerMaterial(for: specimen, quality: 0)
+
+            XCTAssertEqual(outer.lightingModel, .physicallyBased)
+            XCTAssertEqual(inner.lightingModel, .physicallyBased)
+            XCTAssertEqual(outer.emission.intensity, 0.0, accuracy: 0.0001)
+            XCTAssertEqual(inner.emission.intensity, 0.0, accuracy: 0.0001)
+            XCTAssertTrue((0.08...0.32).contains(outer.normal.intensity))
+            XCTAssertTrue((0.08...0.32).contains(inner.normal.intensity))
+            XCTAssertLessThanOrEqual(ProceduralASMRTextures.cachedTextureSetCount(), 16)
+            XCTAssertLessThan(ProceduralASMRTextures.estimatedCacheMemoryMB(), 42.0)
+        }
+        ProceduralASMRTextures.clearCache()
+    }
+
+    @MainActor
+    func testWave4_29_Monograph20SubZeroCrispLeftPanRendersValid1080x1350PNG() throws {
+        let grape = NieNieCatalog.defaultSpecimen
+        let record = makeSampleRecord(specimenID: grape.id, tool: .pinchCrush, studio: .midnightSlate, tingleScore: 97, comboPeak: 24)
+        let data = try XCTUnwrap(
+            NieNieCardRenderer.renderSessionCardPNG(
+                record: record,
+                specimen: grape,
+                language: .zhHans,
+                isDarkTheme: true,
+                eqPreset: .subZeroCrisp,
+                stereoBalance: -0.75
+            )
+        )
+        XCTAssertGreaterThan(data.count, 5000)
+        let dims = try XCTUnwrap(parsePNGDimensions(data))
+        XCTAssertEqual(dims.width, 1080)
+        XCTAssertEqual(dims.height, 1350)
+    }
+
+    @MainActor
+    func testWave4_30_Monograph20DeepRelaxBassRightPanRendersValid1080x1350PNG() throws {
+        let grape = NieNieCatalog.defaultSpecimen
+        let record = makeSampleRecord(specimenID: grape.id, tool: .pinchCrush, studio: .midnightSlate, tingleScore: 97, comboPeak: 24)
+        let data = try XCTUnwrap(
+            NieNieCardRenderer.renderSessionCardPNG(
+                record: record,
+                specimen: grape,
+                language: .en,
+                isDarkTheme: true,
+                eqPreset: .deepRelaxBass,
+                stereoBalance: 0.75
+            )
+        )
+        XCTAssertGreaterThan(data.count, 5000)
+        let dims = try XCTUnwrap(parsePNGDimensions(data))
+        XCTAssertEqual(dims.width, 1080)
+        XCTAssertEqual(dims.height, 1350)
+    }
+
+    @MainActor
+    func testWave4_31_Monograph20DistinctEQAndStereoBalanceProduceVisuallyDistinctPNGBytes() throws {
+        let ice = try XCTUnwrap(NieNieCatalog.specimen(id: "crystal_ice_cube"))
+        let fixedDate = try makeUTCDate(year: 2026, month: 12, day: 27)
+        let record = makeSampleRecord(
+            specimenID: ice.id,
+            tool: .brassSpoon,
+            studio: .midnightSlate,
+            tingleScore: 95,
+            comboPeak: 19,
+            createdAt: fixedDate
+        )
+
+        let crispLeftPNG = try XCTUnwrap(
+            NieNieCardRenderer.renderSessionCardPNG(
+                record: record,
+                specimen: ice,
+                language: .en,
+                isDarkTheme: true,
+                eqPreset: .subZeroCrisp,
+                stereoBalance: -0.75
+            )
+        )
+        let bassRightPNG = try XCTUnwrap(
+            NieNieCardRenderer.renderSessionCardPNG(
+                record: record,
+                specimen: ice,
+                language: .en,
+                isDarkTheme: true,
+                eqPreset: .deepRelaxBass,
+                stereoBalance: 0.75
+            )
+        )
+        let crispRightPNG = try XCTUnwrap(
+            NieNieCardRenderer.renderSessionCardPNG(
+                record: record,
+                specimen: ice,
+                language: .en,
+                isDarkTheme: true,
+                eqPreset: .subZeroCrisp,
+                stereoBalance: 0.75
+            )
+        )
+
+        XCTAssertNotEqual(crispLeftPNG, bassRightPNG, "Different EQ presets & L/R balances must produce distinct poster PNGs")
+        XCTAssertNotEqual(crispLeftPNG, crispRightPNG, "Left (-0.75) vs Right (+0.75) stereo balance must visibly update the rendered poster")
+    }
+
+    @MainActor
+    func testWave4_32_Monograph20BothLanguagesAndThemesSucceedAcrossAllEQPresets() throws {
+        let honeycomb = try XCTUnwrap(NieNieCatalog.specimen(id: "raw_honeycomb"))
+        let record = makeSampleRecord(specimenID: honeycomb.id, tool: .hinokiKnife, studio: .kyotoHinoki, tingleScore: 94, comboPeak: 16)
+        let configs: [(NieNieLanguage, Bool, BinauralEQPreset, Double)] = [
+            (.zhHans, true, .standardMacro, -1.0),
+            (.zhHans, false, .ultraCloseWhisper, -0.35),
+            (.en, true, .subZeroCrisp, 0.35),
+            (.en, false, .deepRelaxBass, 1.0)
+        ]
+
+        for (lang, dark, eq, pan) in configs {
+            let png = try XCTUnwrap(
+                NieNieCardRenderer.renderSessionCardPNG(
+                    record: record,
+                    specimen: honeycomb,
+                    language: lang,
+                    isDarkTheme: dark,
+                    eqPreset: eq,
+                    stereoBalance: pan
+                )
+            )
+            XCTAssertGreaterThan(png.count, 5000)
+            let dims = try XCTUnwrap(parsePNGDimensions(png))
+            XCTAssertEqual(dims.width, 1080)
+            XCTAssertEqual(dims.height, 1350)
+        }
+    }
+
+    @MainActor
+    func testWave4_33_Monograph20ClampsNonFiniteAndExtremeStereoBalanceSafely() throws {
+        let grape = NieNieCatalog.defaultSpecimen
+        let record = makeSampleRecord(specimenID: grape.id, tingleScore: 91)
+
+        for badPan in [Double.nan, Double.infinity, -Double.infinity, -12.0, 12.0] {
+            let png = try XCTUnwrap(
+                NieNieCardRenderer.renderSessionCardPNG(
+                    record: record,
+                    specimen: grape,
+                    language: .en,
+                    isDarkTheme: true,
+                    eqPreset: .ultraCloseWhisper,
+                    stereoBalance: badPan
+                )
+            )
+            let dims = try XCTUnwrap(parsePNGDimensions(png))
+            XCTAssertEqual(dims.width, 1080)
+            XCTAssertEqual(dims.height, 1350)
+        }
+    }
+
+    func testWave4_34_Monograph20SingleSessionMarkdownIncludesEQProfileNameBilingual() {
+        let grape = NieNieCatalog.defaultSpecimen
+        let record = makeSampleRecord(specimenID: grape.id, tingleScore: 96, comboPeak: 22)
+
+        let enMD = NieNieCardRenderer.renderSingleSessionMarkdown(
+            record: record,
+            specimen: grape,
+            language: .en,
+            eqPreset: .ultraCloseWhisper
+        )
+        XCTAssertTrue(enMD.contains(BinauralEQPreset.ultraCloseWhisper.titleEN))
+        XCTAssertTrue(enMD.contains("eq_preset: \"ultraCloseWhisper\""))
+        XCTAssertTrue(enMD.contains(NieNieL10n.Monograph.eqProfileLabel(.en)))
+
+        let zhMD = NieNieCardRenderer.renderSingleSessionMarkdown(
+            record: record,
+            specimen: grape,
+            language: .zhHans,
+            eqPreset: .ultraCloseWhisper
+        )
+        XCTAssertTrue(zhMD.contains(BinauralEQPreset.ultraCloseWhisper.titleZH))
+        XCTAssertTrue(zhMD.contains("eq_preset: \"ultraCloseWhisper\""))
+        XCTAssertTrue(zhMD.contains(NieNieL10n.Monograph.eqProfileLabel(.zhHans)))
+    }
+
+    func testWave4_35_RedTeamPhysicsFuzz500TicksAllSixToolsAndAll34SpecimensZeroNaN() {
+        var rng = DeterministicPRNG(seed: 0x4E49_454E_4945_0292)
+        let specimens = NieNieCatalog.specimens
+        let tools = TactileTool.allCases
+        var currentSpecimen = specimens[0]
+        var state = TactileSessionState.fresh(for: currentSpecimen, tool: currentSpecimen.primaryTool)
+
+        for tick in 0..<500 {
+            if tick % 15 == 0 || state.isDestroyed {
+                currentSpecimen = specimens[rng.nextInt(upperBound: specimens.count)]
+                let chosenTool = tools[rng.nextInt(upperBound: tools.count)]
+                state = TactilePhysicsEngine.freshContinuationState(
+                    for: currentSpecimen,
+                    tool: chosenTool,
+                    carryingCombo: state.comboCount
+                )
+            }
+
+            let tool = tools[rng.nextInt(upperBound: tools.count)]
+            let fingerX = rng.nextSignedUnitDouble()
+            let fingerY = rng.nextSignedUnitDouble()
+            let delta = 0.05 + rng.nextUnitDouble() * 0.95
+
+            let result: (state: TactileSessionState, events: [TactileImpulseEvent])
+            switch tool {
+            case .pinchCrush:
+                result = TactilePhysicsEngine.applyPinchForce(
+                    state: state,
+                    pressureDelta: delta * 0.45,
+                    fingerX: fingerX,
+                    fingerY: fingerY,
+                    specimen: currentSpecimen
+                )
+            case .hinokiKnife:
+                result = TactilePhysicsEngine.applyKnifeSlice(
+                    state: state,
+                    strokeProgressDelta: delta,
+                    fingerX: fingerX,
+                    fingerY: fingerY,
+                    specimen: currentSpecimen
+                )
+            case .carvingBlade:
+                result = TactilePhysicsEngine.applyCarvingStroke(
+                    state: state,
+                    dragDistance: delta,
+                    fingerX: fingerX,
+                    fingerY: fingerY,
+                    specimen: currentSpecimen
+                )
+            case .brassSpoon:
+                result = TactilePhysicsEngine.applyBrassTap(
+                    state: state,
+                    impactStrength: delta,
+                    fingerX: fingerX,
+                    fingerY: fingerY,
+                    specimen: currentSpecimen
+                )
+            case .walnutRoller:
+                result = TactilePhysicsEngine.applyRollerSweep(
+                    state: state,
+                    sweepDelta: delta * 0.50,
+                    fingerX: fingerX,
+                    fingerY: fingerY,
+                    specimen: currentSpecimen
+                )
+            case .burstPop:
+                let cellIndex = rng.nextInt(upperBound: max(1, currentSpecimen.popCellCount + 4)) - 2
+                result = TactilePhysicsEngine.applyCellPop(
+                    state: state,
+                    cellIndex: cellIndex,
+                    fingerX: fingerX,
+                    fingerY: fingerY,
+                    specimen: currentSpecimen
+                )
+            }
+
+            state = TactilePhysicsEngine.stepFrame(
+                state: result.state,
+                dt: 0.016 + rng.nextUnitDouble() * 0.05,
+                specimen: currentSpecimen
+            )
+
+            XCTAssertTrue(state.stressFraction.isFinite && (0.0...1.0).contains(state.stressFraction))
+            XCTAssertTrue(state.fractureProgress.isFinite && (0.0...1.0).contains(state.fractureProgress))
+            XCTAssertTrue((0...999).contains(state.comboCount))
+            XCTAssertTrue((0...100).contains(state.tingleScore))
+            XCTAssertEqual(state.poppedMask.count, currentSpecimen.popCellCount)
+            XCTAssertTrue((0...currentSpecimen.popCellCount).contains(state.cellsPopped))
+            XCTAssertTrue(state.elapsedSeconds.isFinite && state.elapsedSeconds >= 0.0)
+            XCTAssertTrue(state.slowMoRemainingSeconds.isFinite && state.slowMoRemainingSeconds >= 0.0)
+            XCTAssertTrue(state.lastFingerX.isFinite && (-1.0...1.0).contains(state.lastFingerX))
+            XCTAssertTrue(state.lastFingerY.isFinite && (-1.0...1.0).contains(state.lastFingerY))
+        }
+    }
+
+    func testWave4_36_RedTeamPhysicsExtremeMalformedInputsNeverCorruptBounds() throws {
+        let targets = [
+            NieNieCatalog.defaultSpecimen,
+            try XCTUnwrap(NieNieCatalog.specimen(id: "tactile_bubble_wrap")),
+            try XCTUnwrap(NieNieCatalog.specimen(id: "floral_dry_foam"))
+        ]
+        let extremeValues: [Double] = [.nan, .infinity, -.infinity, -1e9, 1e9, 0.0, .leastNonzeroMagnitude]
+
+        for specimen in targets {
+            var state = TactileSessionState.fresh(for: specimen, tool: specimen.primaryTool)
+            for value in extremeValues {
+                state = TactilePhysicsEngine.applyPinchForce(state: state, pressureDelta: value, fingerX: value, fingerY: value, specimen: specimen).state
+                state = TactilePhysicsEngine.applyKnifeSlice(state: state, strokeProgressDelta: value, fingerX: value, fingerY: value, specimen: specimen).state
+                state = TactilePhysicsEngine.applyCarvingStroke(state: state, dragDistance: value, fingerX: value, fingerY: value, specimen: specimen).state
+                state = TactilePhysicsEngine.applyBrassTap(state: state, impactStrength: value, fingerX: value, fingerY: value, specimen: specimen).state
+                state = TactilePhysicsEngine.applyRollerSweep(state: state, sweepDelta: value, fingerX: value, fingerY: value, specimen: specimen).state
+                state = TactilePhysicsEngine.applyCellPop(state: state, cellIndex: -999, fingerX: value, fingerY: value, specimen: specimen).state
+                state = TactilePhysicsEngine.stepFrame(state: state, dt: value, specimen: specimen)
+
+                XCTAssertTrue(state.stressFraction.isFinite && (0.0...1.0).contains(state.stressFraction))
+                XCTAssertTrue(state.fractureProgress.isFinite && (0.0...1.0).contains(state.fractureProgress))
+                XCTAssertTrue((0...999).contains(state.comboCount))
+                XCTAssertEqual(state.poppedMask.count, specimen.popCellCount)
+                XCTAssertTrue((0...specimen.popCellCount).contains(state.cellsPopped))
+            }
+        }
+    }
+
+    func testWave4_37_ConcurrencyStress16WayCatalogSearchAndDailyFeaturedPlaylist() async throws {
+        let baseDate = try makeUTCDate(year: 2026, month: 12, day: 27)
+        let queries = ["grape", "冰", "soap", "蜂巢", "foam", "chalk", "sugar", ""]
+
+        let allValid = await withTaskGroup(of: Bool.self, returning: Bool.self) { group in
+            for worker in 0..<16 {
+                let query = queries[worker % queries.count]
+                let targetDate = baseDate.addingTimeInterval(Double(worker) * 86_400.0)
+                group.addTask {
+                    let hits = NieNieCatalog.searchSpecimens(query: query)
+                    let playlist = NieNieCatalog.dailyFeaturedPlaylist(on: targetDate)
+                    let roundTrip = NieNieCatalog.playlist(for: playlist.rawValue)
+                    let featured = NieNieCatalog.dailyFeaturedSpecimen(for: targetDate)
+                    return hits.isEmpty == false
+                        && roundTrip == playlist
+                        && playlist.resolvedSpecimens().count == 5
+                        && featured.id.isEmpty == false
+                }
+            }
+
+            var success = true
+            for await outcome in group {
+                if outcome == false {
+                    success = false
+                }
+            }
+            return success
+        }
+
+        XCTAssertTrue(allValid)
+    }
+
+    func testWave4_38_ConcurrencyStress16WayBinauralOfflineSynthesisAcrossAllEQAndPanExtremes() async {
+        let eqPresets = BinauralEQPreset.allCases
+        let pans: [Double] = [-1.0, -0.35, 0.35, 1.0]
+        let profiles = AcousticProfile.allCases
+
+        let passedWorkers = await withTaskGroup(of: Bool.self, returning: Int.self) { group in
+            for worker in 0..<16 {
+                let eq = eqPresets[worker / 4]
+                let pan = pans[worker % 4]
+                let profile = profiles[worker % profiles.count]
+
+                group.addTask {
+                    let settings = NieNieAudioSettings(
+                        asmrVolume: 0.95,
+                        roomAmbienceVolume: 0.0,
+                        binauralWidth: 1.0,
+                        earProximityBoost: 0.75,
+                        mixWithOtherAudio: true,
+                        muted: false
+                    )
+                    let engine = BinauralASMREngine(
+                        initialStudio: .midnightSlate,
+                        initialSettings: settings,
+                        autoStart: false,
+                        allowHardwareOutput: false
+                    )
+                    engine.setEQPreset(eq)
+                    let impulse = TactileImpulseEvent(
+                        kind: .brassTap,
+                        intensity: 0.92,
+                        pan: pan,
+                        pitchOffset: 0.0,
+                        shardSpawnCount: 8,
+                        dustBurstCount: 8
+                    )
+                    engine.triggerEvent(impulse, profile: profile, hardness: 0.85, wetness: 0.35)
+                    let rendered = engine.renderOfflineFrames(1024)
+
+                    let leftEnergy = rms(rendered.left)
+                    let rightEnergy = rms(rendered.right)
+                    guard rendered.left.count == 1024,
+                          rendered.right.count == 1024,
+                          allFinite(rendered.left),
+                          allFinite(rendered.right),
+                          leftEnergy + rightEnergy > 0.0005 else {
+                        return false
+                    }
+                    if pan <= -0.95 {
+                        return leftEnergy > rightEnergy
+                    }
+                    if pan >= 0.95 {
+                        return rightEnergy > leftEnergy
+                    }
+                    return true
+                }
+            }
+
+            var count = 0
+            for await ok in group where ok {
+                count += 1
+            }
+            return count
+        }
+
+        XCTAssertEqual(passedWorkers, 16)
+    }
+
+    func testWave4_39_ConcurrencyStress16WayPhysicsAndMonograph20Markdown() async {
+        let specimens = Array(NieNieCatalog.specimens.prefix(16))
+        let eqPresets = BinauralEQPreset.allCases
+
+        let passedWorkers = await withTaskGroup(of: Bool.self, returning: Int.self) { group in
+            for idx in 0..<16 {
+                let specimen = specimens[idx % specimens.count]
+                let eq = eqPresets[idx % eqPresets.count]
+                let lang: NieNieLanguage = (idx % 2 == 0) ? .zhHans : .en
+
+                group.addTask {
+                    var state = TactileSessionState.fresh(for: specimen, tool: .pinchCrush)
+                    for _ in 0..<18 {
+                        let step = TactilePhysicsEngine.applyPinchForce(
+                            state: state,
+                            pressureDelta: 0.16,
+                            fingerX: 0.2,
+                            fingerY: -0.1,
+                            specimen: specimen
+                        )
+                        state = step.state
+                        if state.isDestroyed { break }
+                    }
+                    let record = makeSampleRecord(
+                        specimenID: specimen.id,
+                        tool: .pinchCrush,
+                        studio: .midnightSlate,
+                        tingleScore: max(1, state.tingleScore),
+                        comboPeak: max(1, state.comboCount)
+                    )
+                    let md = NieNieCardRenderer.renderSingleSessionMarkdown(
+                        record: record,
+                        specimen: specimen,
+                        language: lang,
+                        eqPreset: eq
+                    )
+                    return state.stressFraction.isFinite
+                        && md.contains(eq.rawValue)
+                        && md.contains(specimen.name(isChinese: lang.isChinese))
+                }
+            }
+
+            var count = 0
+            for await ok in group where ok {
+                count += 1
+            }
+            return count
+        }
+
+        XCTAssertEqual(passedWorkers, 16)
+    }
+
+    func testWave4_40_StoreKit2CatalogInvariantExact22ProItemsPlus1VaultPassEquals23SKUs() throws {
+        XCTAssertEqual(NieNieCatalog.specimens.count, 34)
+        XCTAssertEqual(NieNieCatalog.freeSpecimens.count, 12)
+        XCTAssertEqual(NieNieCatalog.premiumSpecimens.count, 22)
+
+        for free in NieNieCatalog.freeSpecimens {
+            XCTAssertTrue(free.isFree)
+            XCTAssertNil(free.iapProductID)
+            XCTAssertEqual(free.priceUSD, 0.0, accuracy: 0.0001)
+        }
+
+        var proSKUs = Set<String>()
+        for pro in NieNieCatalog.premiumSpecimens {
+            XCTAssertFalse(pro.isFree)
+            let productID = try XCTUnwrap(pro.iapProductID)
+            XCTAssertEqual(productID, "com.kzg.nienie.item.\(pro.id)")
+            XCTAssertEqual(pro.priceUSD, 0.99, accuracy: 0.0001)
+            XCTAssertEqual(NieNieCatalog.specimen(forProductID: productID)?.id, pro.id)
+            proSKUs.insert(productID)
+        }
+        XCTAssertEqual(proSKUs.count, 22)
+
+        let vaultSKU = NieNieCatalog.allAccessProductID
+        XCTAssertEqual(vaultSKU, "com.kzg.nienie.vault.all")
+        XCTAssertEqual(NieNieCatalog.allAccessPriceUSD, 4.99, accuracy: 0.0001)
+        XCTAssertFalse(proSKUs.contains(vaultSKU))
+
+        let allSKUs = NieNieCatalog.allIAPProductIDs
+        XCTAssertEqual(allSKUs.count, 23)
+        XCTAssertEqual(Set(allSKUs).count, 23)
+        XCTAssertEqual(Set(allSKUs), proSKUs.union([vaultSKU]))
+    }
+
+    @MainActor
+    func testWave4_41_WidgetKit20SixFamiliesAndDailyPlaylistDeepLinkContractEndToEnd() throws {
+        // Verify WidgetKit 2.0 6-family mini-pip invariant sums to exact 34 specimens
+        XCTAssertEqual(SpecimenFamily.allCases.count, 6)
+        let familyTotal = SpecimenFamily.allCases.reduce(0) { partial, family in
+            XCTAssertGreaterThan(family.accentHex, 0)
+            XCTAssertFalse(family.shortTitle(isChinese: true).isEmpty)
+            XCTAssertFalse(family.shortTitle(isChinese: false).isEmpty)
+            return partial + NieNieCatalog.specimens(in: family).count
+        }
+        XCTAssertEqual(familyTotal, 34)
+
+        // Verify every daily featured playlist deepLinkURL launches cleanly inside NieNieViewModel
+        let baseDate = try makeUTCDate(year: 2026, month: 12, day: 27)
+        var routedPlaylists = Set<ASMRPlaylistPreset>()
+        for offset in 0..<4 {
+            let dir = try makeTempDirectory()
+            let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+            let day = baseDate.addingTimeInterval(Double(offset) * 86_400.0)
+            let featured = NieNieCatalog.dailyFeaturedPlaylist(on: day)
+
+            vm.handleDeepLink(featured.deepLinkURL)
+            XCTAssertEqual(vm.activePlaylist, featured)
+            XCTAssertTrue(vm.endlessFlowEnabled)
+            XCTAssertEqual(vm.eqPreset.rawValue, featured.preferredEQRawValue)
+            XCTAssertTrue(vm.selectedSpecimen.isFree)
+            routedPlaylists.insert(featured)
+        }
+        XCTAssertEqual(routedPlaylists, Set(ASMRPlaylistPreset.allCases))
     }
 }

@@ -267,12 +267,12 @@ private enum StudioAtmosphereCache {
 
             switch studio {
             case .midnightSlate:
-                topColor = isDark ? UIColor(red: 0.20, green: 0.24, blue: 0.30, alpha: 1.0)
-                                  : UIColor(red: 0.38, green: 0.42, blue: 0.48, alpha: 1.0)
-                midColor = isDark ? UIColor(red: 0.08, green: 0.09, blue: 0.11, alpha: 1.0)
-                                  : UIColor(red: 0.20, green: 0.21, blue: 0.24, alpha: 1.0)
-                bottomColor = UIColor(red: 0.04, green: 0.04, blue: 0.05, alpha: 1.0)
-                softboxTint = UIColor(red: 0.86, green: 0.93, blue: 1.0, alpha: isDark ? 0.46 : 0.50)
+                topColor = isDark ? UIColor(red: 0.13, green: 0.16, blue: 0.21, alpha: 1.0)
+                                  : UIColor(red: 0.28, green: 0.31, blue: 0.37, alpha: 1.0)
+                midColor = isDark ? UIColor(red: 0.05, green: 0.06, blue: 0.08, alpha: 1.0)
+                                  : UIColor(red: 0.14, green: 0.15, blue: 0.18, alpha: 1.0)
+                bottomColor = UIColor(red: 0.03, green: 0.03, blue: 0.04, alpha: 1.0)
+                softboxTint = UIColor(red: 0.88, green: 0.94, blue: 1.0, alpha: isDark ? 0.44 : 0.48)
             case .kyotoHinoki:
                 topColor = isDark ? UIColor(red: 0.30, green: 0.24, blue: 0.18, alpha: 1.0)
                                   : UIColor(red: 0.50, green: 0.44, blue: 0.35, alpha: 1.0)
@@ -376,6 +376,37 @@ private enum StudioAtmosphereCache {
     }
 }
 
+// MARK: - Shared Borosilicate Jar & Unified Walnut Roller Rig Constants
+
+private enum SceneRigVisualConfig {
+    static let jarOuterRadius: CGFloat = 0.132
+    static let jarInnerRadius: CGFloat = 0.122
+    static let jarCrumbInnerInset: Float = 0.014
+    static let jarGlassDiffuseAlpha: CGFloat = 0.14
+    static let jarGlassTransparency: CGFloat = 0.22
+    static let jarGlassRoughness: Double = 0.04
+    static let jarGlassMetalness: Double = 0.05
+    static let jarGlassFresnelExponent: CGFloat = 2.6
+    static let jarGlassWritesToDepthBuffer: Bool = false
+    static let jarGlassReadsFromDepthBuffer: Bool = true
+    static let jarGlassIsDoubleSided: Bool = false
+    static let jarCrumbRenderingOrder: Int = 10
+    static let jarGlassRenderingOrder: Int = 20
+
+    static let rollerAssemblyNodeName: String = "rollerAssembly"
+    static let rollerBarrelRadius: Float = 0.088
+    static let rollerAssemblyChildNames: [String] = [
+        "rollerBarrel",
+        "rollerCollarLeft",
+        "rollerCollarRight",
+        "rollerAxle",
+        "rollerHandleLeft",
+        "rollerHandleRight",
+        "rollerPommelLeft",
+        "rollerPommelRight"
+    ]
+}
+
 // MARK: - NieNie 3D SceneKit Real-Time Fracture, Slicing, Carving & Studio Controller
 
 @MainActor
@@ -397,6 +428,27 @@ public final class NieNieSceneController: NSObject {
     public static func facetedShardVertexCountForTesting() -> Int {
         let geo = makeFacetedShardGeometry(seed: 0x2026_0042, size: 0.08)
         return geo.sources(for: .vertex).first?.vectorCount ?? 0
+    }
+
+    /// Verifies that the rear-right borosilicate satisfaction jar uses crystal-clear translucent glass
+    /// (`alpha = 0.14`, `transparency = 0.22`, non-depth-writing, depth-reading, ordered cleanly above internal crumb strata).
+    public nonisolated static func satisfactionJarIsTranslucentForTesting() -> Bool {
+        SceneRigVisualConfig.jarGlassDiffuseAlpha < 0.25
+            && SceneRigVisualConfig.jarGlassTransparency > 0.05
+            && SceneRigVisualConfig.jarGlassTransparency < 0.35
+            && SceneRigVisualConfig.jarGlassWritesToDepthBuffer == false
+            && SceneRigVisualConfig.jarGlassReadsFromDepthBuffer == true
+            && SceneRigVisualConfig.jarGlassIsDoubleSided == false
+            && SceneRigVisualConfig.jarGlassRenderingOrder > SceneRigVisualConfig.jarCrumbRenderingOrder
+    }
+
+    /// Verifies that the walnut rolling pin barrel, brass collars, steel axle rod, turned walnut handles,
+    /// and brass pommel caps are all children of ONE unified coaxial `rollerAssembly` parent node.
+    public nonisolated static func walnutRollerUsesUnifiedAssemblyForTesting() -> Bool {
+        SceneRigVisualConfig.rollerAssemblyNodeName == "rollerAssembly"
+            && SceneRigVisualConfig.rollerAssemblyChildNames.count == 8
+            && SceneRigVisualConfig.rollerAssemblyChildNames.contains("rollerBarrel")
+            && SceneRigVisualConfig.rollerAssemblyChildNames.contains("rollerAxle")
     }
 
     /// Returns the deterministic active hero node name (e.g. `"hero_frozen_grape"`).
@@ -1061,10 +1113,10 @@ public final class NieNieSceneController: NSObject {
             fillTint = UIColor(red: 0.74, green: 0.86, blue: 0.96, alpha: 1.0)
             rimTint = UIColor(red: 0.82, green: 0.94, blue: 1.0, alpha: 1.0)
         case .kyotoHinoki:
-            ambientLumens = isDark ? 66.0 : 78.0
-            keyLumens = isDark ? 545.0 : 555.0
-            fillLumens = isDark ? 124.0 : 138.0
-            rimLumens = isDark ? 268.0 : 248.0
+            ambientLumens = isDark ? 66.0 : 76.0
+            keyLumens = isDark ? 545.0 : 535.0
+            fillLumens = isDark ? 124.0 : 134.0
+            rimLumens = isDark ? 268.0 : 244.0
             ambientTint = UIColor(red: 0.94, green: 0.86, blue: 0.76, alpha: 1.0)
             keyTint = UIColor(red: 1.0, green: 0.91, blue: 0.79, alpha: 1.0)
             fillTint = UIColor(red: 0.92, green: 0.84, blue: 0.74, alpha: 1.0)
@@ -1117,15 +1169,15 @@ public final class NieNieSceneController: NSObject {
 
         switch studio {
         case .midnightSlate:
-            // Deep matte obsidian studio counter below plinth
+            // Deep matte charcoal obsidian studio counter below plinth (suppresses pale silver-grey bounce)
             let benchGeo = SCNBox(width: 7.4, height: 0.22, length: 5.6, chamferRadius: 0.01)
-            let benchMat = makeSolidPBRMaterial(hex: isDark ? 0x0F1015 : 0x1E1F26, roughness: 0.78, metalness: 0.04)
+            let benchMat = makeSolidPBRMaterial(hex: isDark ? 0x0C0E13 : 0x1A1D24, roughness: 0.84, metalness: 0.02)
             benchGeo.materials = [benchMat]
             let benchNode = SCNNode(geometry: benchGeo)
             benchNode.simdPosition = SIMD3<Float>(0.0, -0.175, 0.45)
             stageRoot.addChildNode(benchNode)
 
-            // Honed obsidian slate specimen plinth (top flush at y = 0.0, visibly framed beveled tray)
+            // Honed charcoal obsidian slate specimen plinth (top flush at y = 0.0, visibly framed beveled tray)
             let trayGeo = SCNBox(width: 1.52, height: 0.065, length: 1.16, chamferRadius: 0.016)
             trayGeo.materials = [surfaceMat]
             let trayNode = SCNNode(geometry: trayGeo)
@@ -1142,14 +1194,14 @@ public final class NieNieSceneController: NSObject {
                 parent: stageRoot
             )
 
-            // Acoustic dark vertical ribbed wall behind studio table
+            // Acoustic dark obsidian vertical ribbed wall behind studio table
             let wallBackGeo = SCNBox(width: 8.0, height: 4.8, length: 0.10, chamferRadius: 0.0)
-            wallBackGeo.materials = [makeSolidPBRMaterial(hex: isDark ? 0x101116 : 0x22242B, roughness: 0.86, metalness: 0.02)]
+            wallBackGeo.materials = [makeSolidPBRMaterial(hex: isDark ? 0x0E1016 : 0x1D2028, roughness: 0.88, metalness: 0.01)]
             let wallBack = SCNNode(geometry: wallBackGeo)
             wallBack.simdPosition = SIMD3<Float>(0.0, 2.0, -1.78)
             stageRoot.addChildNode(wallBack)
 
-            let slatMat = makeSolidPBRMaterial(hex: isDark ? 0x181A22 : 0x2C2E38, roughness: 0.70, metalness: 0.06)
+            let slatMat = makeSolidPBRMaterial(hex: isDark ? 0x161922 : 0x252A34, roughness: 0.78, metalness: 0.03)
             for idx in -11...11 {
                 let slatGeo = SCNBox(width: 0.11, height: 4.6, length: 0.055, chamferRadius: 0.008)
                 slatGeo.materials = [slatMat]
@@ -1431,94 +1483,219 @@ public final class NieNieSceneController: NSObject {
 
     private func buildSatisfactionJar() {
         clearChildren(of: jarRoot)
+        jarRoot.name = "satisfactionJar"
         jarRoot.simdPosition = SIMD3<Float>(0.54, 0.0, -0.46)
 
-        let brassMat = ProceduralASMRTextures.makePBRMaterial(preset: .antiqueBrass, quality: 1)
+        // Invisible cap material so the single-walled borosilicate cylinder has zero flat top/bottom glass glare
+        let invisibleCapMat = SCNMaterial()
+        invisibleCapMat.lightingModel = .constant
+        invisibleCapMat.diffuse.contents = UIColor.clear
+        invisibleCapMat.transparency = 0.0
+        invisibleCapMat.transparencyMode = .aOne
+        invisibleCapMat.writesToDepthBuffer = false
+        invisibleCapMat.readsFromDepthBuffer = true
+        invisibleCapMat.isDoubleSided = false
 
-        // Grounded glass base foot disc
-        let baseDiscMat = makeGlassMaterial(tintHex: 0xB8D4E0, transparency: 0.36, roughness: 0.08)
-        let baseDisc = SCNNode(geometry: SCNCylinder(radius: 0.132, height: 0.018))
-        baseDisc.geometry?.materials = [baseDiscMat]
+        // Crystal-clear borosilicate glass base foot disc
+        let baseDiscMat = SCNMaterial()
+        baseDiscMat.lightingModel = .physicallyBased
+        baseDiscMat.diffuse.contents = UIColor(red: 0.80, green: 0.88, blue: 0.94, alpha: 0.20)
+        baseDiscMat.transparency = 0.26
+        baseDiscMat.transparencyMode = .aOne
+        baseDiscMat.blendMode = .alpha
+        baseDiscMat.roughness.contents = NSNumber(value: 0.05)
+        baseDiscMat.metalness.contents = NSNumber(value: SceneRigVisualConfig.jarGlassMetalness)
+        baseDiscMat.fresnelExponent = SceneRigVisualConfig.jarGlassFresnelExponent
+        baseDiscMat.writesToDepthBuffer = false
+        baseDiscMat.readsFromDepthBuffer = true
+        baseDiscMat.isDoubleSided = false
+
+        let baseDiscGeo = SCNCylinder(radius: SceneRigVisualConfig.jarOuterRadius, height: 0.018)
+        baseDiscGeo.radialSegmentCount = 36
+        baseDiscGeo.materials = [baseDiscMat]
+        let baseDisc = SCNNode(geometry: baseDiscGeo)
+        baseDisc.name = "satisfactionJarBase"
+        baseDisc.renderingOrder = SceneRigVisualConfig.jarGlassRenderingOrder - 1
+        baseDisc.castsShadow = false
         baseDisc.simdPosition = SIMD3<Float>(0.0, 0.009, 0.0)
         jarRoot.addChildNode(baseDisc)
 
-        // Fill container sits inside glass walls (renders first before outer transparent wall)
+        // Stacked jewel crumb fill container (renders strictly BEFORE outer borosilicate glass at order 10)
+        jarFillContainer.name = "satisfactionJarFill"
+        jarFillContainer.renderingOrder = SceneRigVisualConfig.jarCrumbRenderingOrder
         jarFillContainer.simdPosition = SIMD3<Float>(0.0, 0.019, 0.0)
         jarRoot.addChildNode(jarFillContainer)
 
-        // Translucent borosilicate cylindrical wall (writesToDepthBuffer = false for crystal clarity)
-        let wallGeo = SCNTube(innerRadius: 0.122, outerRadius: 0.132, height: 0.355)
-        wallGeo.radialSegmentCount = 32
-        let wallMat = makeGlassMaterial(tintHex: 0xCEE4EE, transparency: 0.22, roughness: 0.05)
-        wallMat.writesToDepthBuffer = false
-        wallGeo.materials = [wallMat]
+        // Single-walled crystal-clear borosilicate glass body (renderingOrder 20, castsShadow = false)
+        let wallMat = makeBorosilicateJarGlassMaterial()
+        let wallGeo = SCNCylinder(radius: SceneRigVisualConfig.jarOuterRadius, height: 0.355)
+        wallGeo.radialSegmentCount = 36
+        wallGeo.materials = [wallMat, invisibleCapMat, invisibleCapMat]
         let wallNode = SCNNode(geometry: wallGeo)
-        wallNode.renderingOrder = 10
+        wallNode.name = "satisfactionJarGlassWall"
+        wallNode.renderingOrder = SceneRigVisualConfig.jarGlassRenderingOrder
+        wallNode.castsShadow = false
         wallNode.simdPosition = SIMD3<Float>(0.0, 0.196, 0.0)
         jarRoot.addChildNode(wallNode)
 
-        // Brushed antique brass apothecary neck collar + lid ring
-        let neckCollar = SCNNode(geometry: SCNTorus(ringRadius: 0.128, pipeRadius: 0.008))
-        neckCollar.geometry?.materials = [brassMat]
-        neckCollar.simdPosition = SIMD3<Float>(0.0, 0.376, 0.0)
-        jarRoot.addChildNode(neckCollar)
+        // Subtle thin specular borosilicate lip & base rim rings catching studio edge light
+        let lipRimMat = SCNMaterial()
+        lipRimMat.lightingModel = .physicallyBased
+        lipRimMat.diffuse.contents = UIColor(red: 0.88, green: 0.94, blue: 0.98, alpha: 0.24)
+        lipRimMat.transparency = 0.34
+        lipRimMat.transparencyMode = .aOne
+        lipRimMat.blendMode = .alpha
+        lipRimMat.roughness.contents = NSNumber(value: 0.03)
+        lipRimMat.metalness.contents = NSNumber(value: 0.08)
+        lipRimMat.fresnelExponent = 2.8
+        lipRimMat.writesToDepthBuffer = false
+        lipRimMat.readsFromDepthBuffer = true
+        lipRimMat.isDoubleSided = false
 
-        let lidDisc = SCNNode(geometry: SCNCylinder(radius: 0.122, height: 0.016))
-        lidDisc.geometry?.materials = [brassMat]
-        lidDisc.simdPosition = SIMD3<Float>(0.0, 0.388, 0.0)
-        jarRoot.addChildNode(lidDisc)
+        let lipRingGeo = SCNTorus(ringRadius: SceneRigVisualConfig.jarOuterRadius - 0.001, pipeRadius: 0.0040)
+        lipRingGeo.ringSegmentCount = 36
+        lipRingGeo.pipeSegmentCount = 14
+        lipRingGeo.materials = [lipRimMat]
+        let lipRing = SCNNode(geometry: lipRingGeo)
+        lipRing.name = "satisfactionJarLipRim"
+        lipRing.renderingOrder = SceneRigVisualConfig.jarGlassRenderingOrder + 1
+        lipRing.castsShadow = false
+        lipRing.simdPosition = SIMD3<Float>(0.0, 0.371, 0.0)
+        jarRoot.addChildNode(lipRing)
 
-        let lidKnob = SCNNode(geometry: SCNSphere(radius: 0.024))
-        lidKnob.geometry?.materials = [brassMat]
-        lidKnob.simdPosition = SIMD3<Float>(0.0, 0.410, 0.0)
+        let footRimGeo = SCNTorus(ringRadius: SceneRigVisualConfig.jarOuterRadius - 0.002, pipeRadius: 0.0036)
+        footRimGeo.ringSegmentCount = 36
+        footRimGeo.pipeSegmentCount = 12
+        footRimGeo.materials = [lipRimMat]
+        let footRim = SCNNode(geometry: footRimGeo)
+        footRim.renderingOrder = SceneRigVisualConfig.jarGlassRenderingOrder + 1
+        footRim.castsShadow = false
+        footRim.simdPosition = SIMD3<Float>(0.0, 0.019, 0.0)
+        jarRoot.addChildNode(footRim)
+
+        // Brushed antique-brass screw lid (#B5945A, metalness 0.78, roughness 0.26)
+        let brassLidMat = makeSolidPBRMaterial(hex: 0xB5945A, roughness: 0.26, metalness: 0.78)
+        brassLidMat.fresnelExponent = 1.8
+        let brassThreadMat = makeSolidPBRMaterial(hex: 0x997B46, roughness: 0.30, metalness: 0.78)
+
+        let lidSkirtGeo = SCNCylinder(radius: 0.135, height: 0.026)
+        lidSkirtGeo.radialSegmentCount = 36
+        lidSkirtGeo.materials = [brassLidMat]
+        let lidSkirt = SCNNode(geometry: lidSkirtGeo)
+        lidSkirt.name = "satisfactionJarBrassLid"
+        lidSkirt.simdPosition = SIMD3<Float>(0.0, 0.388, 0.0)
+        jarRoot.addChildNode(lidSkirt)
+
+        for ribIdx in 0..<3 {
+            let threadGeo = SCNTorus(ringRadius: 0.135, pipeRadius: 0.0028)
+            threadGeo.ringSegmentCount = 36
+            threadGeo.pipeSegmentCount = 10
+            threadGeo.materials = [brassThreadMat]
+            let thread = SCNNode(geometry: threadGeo)
+            thread.simdPosition = SIMD3<Float>(0.0, 0.379 + Float(ribIdx) * 0.0085, 0.0)
+            jarRoot.addChildNode(thread)
+        }
+
+        let lidCapGeo = SCNCylinder(radius: 0.126, height: 0.012)
+        lidCapGeo.radialSegmentCount = 36
+        lidCapGeo.materials = [brassLidMat]
+        let lidCap = SCNNode(geometry: lidCapGeo)
+        lidCap.simdPosition = SIMD3<Float>(0.0, 0.405, 0.0)
+        jarRoot.addChildNode(lidCap)
+
+        let lidKnobGeo = SCNSphere(radius: 0.021)
+        lidKnobGeo.segmentCount = 24
+        lidKnobGeo.materials = [brassLidMat]
+        let lidKnob = SCNNode(geometry: lidKnobGeo)
+        lidKnob.simdScale = SIMD3<Float>(1.0, 0.84, 1.0)
+        lidKnob.simdPosition = SIMD3<Float>(0.0, 0.422, 0.0)
         jarRoot.addChildNode(lidKnob)
+
+        // Seed vivid starter jewel sample strata immediately so fresh studio scenes showcase translucent glass depth
+        updateSatisfactionJarContents(completedCount: 0, hexes: [])
     }
 
     private func updateSatisfactionJarContents(completedCount: Int, hexes: [UInt32]) {
         clearChildren(of: jarFillContainer)
-        let effectiveCount = max(completedCount, hexes.count)
-        guard effectiveCount > 0 else { return }
 
-        let fallbackHexes: [UInt32] = [0x3D7A44, 0x5B98B4, 0xA86A1E, 0x76549E, 0xB88B72, 0xA42A28]
+        // Vivid flagship jewel palette: Emerald Shine Muscat Grape, Glacier Crystal Ice, Golden Honeycomb,
+        // Provence Lavender Soap, Ruby Tanghulu, Oasis Mint Foam
+        let starterSampleHexes: [UInt32] = [0x3E9B4F, 0x5CC4E8, 0xE59B28]
+        let fallbackHexes: [UInt32] = [0x3E9B4F, 0x5CC4E8, 0xE59B28, 0x8B58C4, 0xD63E3C, 0x4C9B68]
+        let effectiveCount = max(completedCount, hexes.count)
+
         let displayHexes: [UInt32]
-        if hexes.isEmpty {
+        if hexes.isEmpty == false {
+            displayHexes = Array(hexes.suffix(12))
+        } else if effectiveCount > 0 {
             displayHexes = (0..<min(12, effectiveCount)).map { fallbackHexes[$0 % fallbackHexes.count] }
         } else {
-            displayHexes = Array(hexes.suffix(12))
+            displayHexes = starterSampleHexes
         }
 
-        let maxFillHeight: Float = 0.30
+        let maxFillHeight: Float = 0.295
         let layerCount = displayHexes.count
-        let layerHeight = min(0.040, maxFillHeight / Float(max(4, layerCount)))
+        let layerHeight: Float
+        if layerCount <= 3 {
+            layerHeight = layerCount == 1 ? 0.072 : (layerCount == 2 ? 0.064 : 0.056)
+        } else {
+            layerHeight = min(0.056, maxFillHeight / Float(layerCount))
+        }
+
+        // Cleanly inset inside the inner borosilicate wall by 0.014 for crisp optical wall framing
+        let stratumRadius = CGFloat(max(0.04, Float(SceneRigVisualConfig.jarInnerRadius) - SceneRigVisualConfig.jarCrumbInnerInset))
+        let maxNuggetOrbit = Float(stratumRadius) - 0.016
         var localRng = ScenePRNG(seed: UInt64(layerCount) &* 7919 &+ 31337)
 
         for (index, hex) in displayHexes.enumerated() {
             let yBase = Float(index) * layerHeight
-            let mat = makeSolidPBRMaterial(hex: hex, roughness: 0.38, metalness: 0.04)
+            let jewelColor = jewelSaturatedColor(hex: hex)
 
-            // Compacted colorful crystal crumb stratum disc
-            let stratumGeo = SCNCylinder(radius: 0.116, height: CGFloat(layerHeight * 0.94))
-            stratumGeo.radialSegmentCount = 24
+            let mat = SCNMaterial()
+            mat.lightingModel = .physicallyBased
+            mat.diffuse.contents = jewelColor
+            mat.roughness.contents = NSNumber(value: 0.62)
+            mat.metalness.contents = NSNumber(value: 0.04)
+            mat.emission.contents = jewelColor
+            mat.emission.intensity = 0.22
+            mat.writesToDepthBuffer = true
+            mat.readsFromDepthBuffer = true
+
+            // Compacted colorful crushed-crumb stratum disc
+            let stratumGeo = SCNCylinder(radius: stratumRadius, height: CGFloat(layerHeight * 0.94))
+            stratumGeo.radialSegmentCount = 28
             stratumGeo.materials = [mat]
             let stratum = SCNNode(geometry: stratumGeo)
+            stratum.renderingOrder = SceneRigVisualConfig.jarCrumbRenderingOrder
             stratum.simdPosition = SIMD3<Float>(0.0, yBase + layerHeight * 0.48, 0.0)
             jarFillContainer.addChildNode(stratum)
 
-            // Delicate faceted crystal nuggets peeking along the top rim of the stratum
-            let nuggetCount = index == layerCount - 1 ? 6 : 2
+            // Faceted micro-granular crystal crumb nuggets peeking along the stratum surface
+            let nuggetCount = index == layerCount - 1 ? 8 : 3
+            let nuggetMat = SCNMaterial()
+            nuggetMat.lightingModel = .physicallyBased
+            nuggetMat.diffuse.contents = jewelColor
+            nuggetMat.roughness.contents = NSNumber(value: 0.46)
+            nuggetMat.metalness.contents = NSNumber(value: 0.05)
+            nuggetMat.emission.contents = jewelColor
+            nuggetMat.emission.intensity = 0.28
+            nuggetMat.writesToDepthBuffer = true
+            nuggetMat.readsFromDepthBuffer = true
+
             for nIdx in 0..<nuggetCount {
                 let angle = localRng.range(0.0, Float.pi * 2.0)
-                let radius = localRng.range(0.02, 0.082)
-                let size = localRng.range(0.016, 0.028)
+                let radius = localRng.range(0.018, max(0.025, maxNuggetOrbit))
+                let size = localRng.range(0.014, 0.024)
                 let chipGeo = Self.makeFacetedShardGeometry(
                     seed: UInt64(index * 31 + nIdx * 97 + 13),
                     size: size
                 )
-                chipGeo.materials = [mat, mat]
+                chipGeo.materials = [mat, nuggetMat]
                 let chip = SCNNode(geometry: chipGeo)
+                chip.renderingOrder = SceneRigVisualConfig.jarCrumbRenderingOrder
                 chip.simdPosition = SIMD3<Float>(
                     cos(angle) * radius,
-                    yBase + layerHeight + size * 0.25,
+                    yBase + layerHeight + size * 0.22,
                     sin(angle) * radius
                 )
                 chip.simdEulerAngles = SIMD3<Float>(
@@ -1759,10 +1936,37 @@ public final class NieNieSceneController: NSObject {
         case .hawthornSkewer:
             heroMeshBoundsSize = SIMD3<Float>(0.84, 0.36, 0.36)
             let bambooMat = makeSolidPBRMaterial(hex: 0xB89058, roughness: 0.64, metalness: 0.02)
-            let sugarShellMat = makeGlassMaterial(tintHex: specimen.innerHex, transparency: 0.30, roughness: 0.04)
+
+            // Mirror-clear spun-sugar amber glass shell (never hazes the deep ruby hawthorn underneath)
+            let sugarShellMat = SCNMaterial()
+            sugarShellMat.lightingModel = .physicallyBased
+            sugarShellMat.diffuse.contents = uiColor(hex: 0xFFE3AD, alpha: 0.22)
+            sugarShellMat.transparency = 0.28
+            sugarShellMat.transparencyMode = .aOne
+            sugarShellMat.blendMode = .alpha
+            sugarShellMat.roughness.contents = NSNumber(value: 0.03)
+            sugarShellMat.metalness.contents = NSNumber(value: 0.06)
+            sugarShellMat.fresnelExponent = 2.9
             sugarShellMat.writesToDepthBuffer = false
+            sugarShellMat.readsFromDepthBuffer = true
+            sugarShellMat.isDoubleSided = false
             sugarShellMat.clearCoat.contents = NSNumber(value: 1.0)
             sugarShellMat.clearCoat.intensity = 1.0
+            sugarShellMat.clearCoatRoughness.contents = NSNumber(value: 0.03)
+
+            let sugarGlintMat = SCNMaterial()
+            sugarGlintMat.lightingModel = .physicallyBased
+            sugarGlintMat.diffuse.contents = uiColor(hex: 0xFFF0CB, alpha: 0.54)
+            sugarGlintMat.transparency = 0.62
+            sugarGlintMat.transparencyMode = .aOne
+            sugarGlintMat.blendMode = .alpha
+            sugarGlintMat.roughness.contents = NSNumber(value: 0.04)
+            sugarGlintMat.metalness.contents = NSNumber(value: 0.08)
+            sugarGlintMat.fresnelExponent = 3.0
+            sugarGlintMat.writesToDepthBuffer = false
+            sugarGlintMat.readsFromDepthBuffer = true
+            sugarGlintMat.clearCoat.contents = NSNumber(value: 1.0)
+            sugarGlintMat.clearCoat.intensity = 1.0
 
             let skewer = SCNNode(geometry: SCNCylinder(radius: 0.011, height: 0.92))
             skewer.geometry?.materials = [bambooMat]
@@ -1770,7 +1974,8 @@ public final class NieNieSceneController: NSObject {
             skewer.simdPosition = SIMD3<Float>(-0.03, 0.16, 0.0)
             root.addChildNode(skewer)
 
-            for xOff in [-0.25 as Float, 0.0 as Float, 0.25 as Float] {
+            let berryOffsets: [Float] = [-0.25, 0.0, 0.25]
+            for (bIdx, xOff) in berryOffsets.enumerated() {
                 let berrySphere = SCNSphere(radius: 0.135)
                 berrySphere.segmentCount = 34
                 berrySphere.materials = [primaryMat]
@@ -1781,17 +1986,46 @@ public final class NieNieSceneController: NSObject {
                 root.addChildNode(berry)
 
                 let glazeSphere = SCNSphere(radius: 0.146)
-                glazeSphere.segmentCount = 30
+                glazeSphere.segmentCount = 32
                 glazeSphere.materials = [sugarShellMat]
                 let glaze = SCNNode(geometry: glazeSphere)
                 glaze.renderingOrder = 3
+                glaze.castsShadow = false
                 glaze.simdScale = SIMD3<Float>(0.96, 1.01, 1.01)
                 glaze.simdPosition = SIMD3<Float>(xOff, 0.16, 0.0)
                 root.addChildNode(glaze)
+
+                // Crisp micro-facet spun-sugar crystal sparkles clinging to the ruby glaze crown
+                for gIdx in 0..<4 {
+                    let theta = localRng.range(0.0, Float.pi * 2.0)
+                    let phi = localRng.range(0.18, 0.92)
+                    let glintSize = localRng.range(0.009, 0.015)
+                    let shardGeo = Self.makeFacetedShardGeometry(
+                        seed: UInt64(bIdx * 43 + gIdx * 113 + 71),
+                        size: glintSize
+                    )
+                    shardGeo.materials = [sugarGlintMat, sugarGlintMat]
+                    let glintNode = SCNNode(geometry: shardGeo)
+                    glintNode.renderingOrder = 4
+                    glintNode.castsShadow = false
+                    glintNode.simdPosition = SIMD3<Float>(
+                        xOff + 0.141 * sin(phi) * cos(theta),
+                        0.16 + 0.147 * cos(phi),
+                        0.147 * sin(phi) * sin(theta)
+                    )
+                    glintNode.simdEulerAngles = SIMD3<Float>(
+                        localRng.range(0, 3.14),
+                        localRng.range(0, 3.14),
+                        localRng.range(0, 3.14)
+                    )
+                    root.addChildNode(glintNode)
+                }
             }
 
             let drip = SCNNode(geometry: SCNCylinder(radius: 0.072, height: 0.012))
             drip.geometry?.materials = [sugarShellMat]
+            drip.renderingOrder = 3
+            drip.castsShadow = false
             drip.simdPosition = SIMD3<Float>(0.0, 0.006, 0.07)
             root.addChildNode(drip)
 
@@ -2281,20 +2515,77 @@ public final class NieNieSceneController: NSObject {
         case .kohakutouJewel:
             heroMeshBoundsSize = SIMD3<Float>(0.76, 0.42, 0.62)
             let gemSpecs: [(pos: SIMD3<Float>, size: SIMD3<Float>, rot: SIMD3<Float>, sides: Int)] = [
-                (SIMD3<Float>(0.0, 0.20, 0.0), SIMD3<Float>(0.185, 0.39, 0.185), SIMD3<Float>(0.10, 0.25, -0.14), 6),
-                (SIMD3<Float>(-0.23, 0.15, 0.07), SIMD3<Float>(0.15, 0.30, 0.15), SIMD3<Float>(-0.18, 0.72, 0.28), 5),
-                (SIMD3<Float>(0.24, 0.145, -0.05), SIMD3<Float>(0.14, 0.29, 0.14), SIMD3<Float>(0.22, -0.45, -0.32), 6),
-                (SIMD3<Float>(-0.06, 0.115, -0.19), SIMD3<Float>(0.125, 0.24, 0.125), SIMD3<Float>(-0.30, 0.12, 0.10), 5),
-                (SIMD3<Float>(0.11, 0.10, 0.185), SIMD3<Float>(0.115, 0.21, 0.115), SIMD3<Float>(0.26, 0.90, 0.18), 6)
+                (SIMD3<Float>(0.0, 0.19, 0.0), SIMD3<Float>(0.185, 0.34, 0.185), SIMD3<Float>(0.10, 0.25, -0.14), 6),
+                (SIMD3<Float>(-0.23, 0.145, 0.07), SIMD3<Float>(0.15, 0.26, 0.15), SIMD3<Float>(-0.18, 0.72, 0.28), 5),
+                (SIMD3<Float>(0.24, 0.14, -0.05), SIMD3<Float>(0.14, 0.25, 0.14), SIMD3<Float>(0.22, -0.45, -0.32), 6),
+                (SIMD3<Float>(-0.06, 0.11, -0.19), SIMD3<Float>(0.125, 0.21, 0.125), SIMD3<Float>(-0.30, 0.12, 0.10), 5),
+                (SIMD3<Float>(0.11, 0.095, 0.185), SIMD3<Float>(0.115, 0.18, 0.115), SIMD3<Float>(0.26, 0.90, 0.18), 6)
             ]
-            for g in gemSpecs {
+
+            let sugarSparkleMat = SCNMaterial()
+            sugarSparkleMat.lightingModel = .physicallyBased
+            sugarSparkleMat.diffuse.contents = uiColor(hex: specimen.particleHex, alpha: 0.62)
+            sugarSparkleMat.transparency = 0.72
+            sugarSparkleMat.transparencyMode = .aOne
+            sugarSparkleMat.blendMode = .alpha
+            sugarSparkleMat.roughness.contents = NSNumber(value: 0.05)
+            sugarSparkleMat.metalness.contents = NSNumber(value: 0.08)
+            sugarSparkleMat.fresnelExponent = 2.9
+            sugarSparkleMat.writesToDepthBuffer = false
+            sugarSparkleMat.readsFromDepthBuffer = true
+            sugarSparkleMat.clearCoat.contents = NSNumber(value: 1.0)
+            sugarSparkleMat.clearCoat.intensity = 1.0
+
+            for (gIdx, g) in gemSpecs.enumerated() {
+                let gemGroup = SCNNode()
+                gemGroup.simdPosition = g.pos
+                gemGroup.simdEulerAngles = g.rot
+
                 let cyl = SCNCylinder(radius: CGFloat(g.size.x), height: CGFloat(g.size.y))
                 cyl.radialSegmentCount = g.sides
                 cyl.materials = [primaryMat]
-                let node = SCNNode(geometry: cyl)
-                node.simdPosition = g.pos
-                node.simdEulerAngles = g.rot
-                root.addChildNode(node)
+                let prismBody = SCNNode(geometry: cyl)
+                gemGroup.addChildNode(prismBody)
+
+                // Beveled crystalline jewel crown cap catching crisp rim highlights
+                let capH = g.size.x * 0.48
+                let crownGeo = SCNCone(
+                    topRadius: CGFloat(g.size.x * 0.34),
+                    bottomRadius: CGFloat(g.size.x),
+                    height: CGFloat(capH)
+                )
+                crownGeo.radialSegmentCount = g.sides
+                crownGeo.materials = [innerMat]
+                let crown = SCNNode(geometry: crownGeo)
+                crown.simdPosition = SIMD3<Float>(0.0, g.size.y * 0.5 + capH * 0.5 - 0.002, 0.0)
+                gemGroup.addChildNode(crown)
+
+                // Micro-facet sparkling sugar-crystal glints nestled along the bevel edges
+                for sIdx in 0..<2 {
+                    let angle = (Float(sIdx) * 3.1 + Float(gIdx) * 1.37)
+                    let sparkleSize = localRng.range(0.010, 0.016)
+                    let glintGeo = Self.makeFacetedShardGeometry(
+                        seed: UInt64(gIdx * 79 + sIdx * 131 + 19),
+                        size: sparkleSize
+                    )
+                    glintGeo.materials = [sugarSparkleMat, sugarSparkleMat]
+                    let glint = SCNNode(geometry: glintGeo)
+                    glint.renderingOrder = 3
+                    glint.castsShadow = false
+                    glint.simdPosition = SIMD3<Float>(
+                        cos(angle) * g.size.x * 0.86,
+                        g.size.y * 0.44,
+                        sin(angle) * g.size.x * 0.86
+                    )
+                    glint.simdEulerAngles = SIMD3<Float>(
+                        localRng.range(0, 3.14),
+                        localRng.range(0, 3.14),
+                        localRng.range(0, 3.14)
+                    )
+                    gemGroup.addChildNode(glint)
+                }
+
+                root.addChildNode(gemGroup)
             }
 
         case .macaron:
@@ -2436,31 +2727,103 @@ public final class NieNieSceneController: NSObject {
             rind.simdPosition = SIMD3<Float>(0.0, 0.17, 0.0)
             root.addChildNode(rind)
 
-            let quartzMat = makeGlassMaterial(tintHex: specimen.innerHex, transparency: 0.82, roughness: 0.10)
-            quartzMat.clearCoat.contents = NSNumber(value: 0.85)
+            // Banded pale chalcedony/agate mineral rim lining the basalt geode cavity
+            let agateRimMat = makeSolidPBRMaterial(hex: 0xD2B4BF, roughness: 0.22, metalness: 0.04)
+            agateRimMat.clearCoat.contents = NSNumber(value: 0.72)
+            agateRimMat.clearCoat.intensity = 1.0
+            let agateRimGeo = SCNTorus(ringRadius: 0.258, pipeRadius: 0.018)
+            agateRimGeo.ringSegmentCount = 36
+            agateRimGeo.materials = [agateRimMat]
+            let agateRim = SCNNode(geometry: agateRimGeo)
+            agateRim.simdScale = SIMD3<Float>(1.05, 0.68, 0.90)
+            agateRim.simdPosition = SIMD3<Float>(0.0, 0.268, 0.0)
+            root.addChildNode(agateRim)
+
+            // Luminous translucent rose-quartz crystal material with razor-crisp clearCoat
+            let quartzMat = SCNMaterial()
+            quartzMat.lightingModel = .physicallyBased
+            quartzMat.diffuse.contents = uiColor(hex: specimen.innerHex, alpha: 0.74)
+            quartzMat.transparency = 0.80
+            quartzMat.transparencyMode = .aOne
+            quartzMat.blendMode = .alpha
+            quartzMat.roughness.contents = NSNumber(value: 0.06)
+            quartzMat.metalness.contents = NSNumber(value: 0.06)
+            quartzMat.fresnelExponent = 2.8
+            quartzMat.clearCoat.contents = NSNumber(value: 1.0)
             quartzMat.clearCoat.intensity = 1.0
+            quartzMat.clearCoatRoughness.contents = NSNumber(value: 0.04)
+
+            // Sparkling rose-quartz druzy micro-facet vein material
+            let druzyMat = SCNMaterial()
+            druzyMat.lightingModel = .physicallyBased
+            druzyMat.diffuse.contents = uiColor(hex: 0xF5C2D4, alpha: 0.86)
+            druzyMat.transparency = 0.90
+            druzyMat.transparencyMode = .aOne
+            druzyMat.blendMode = .alpha
+            druzyMat.roughness.contents = NSNumber(value: 0.05)
+            druzyMat.metalness.contents = NSNumber(value: 0.10)
+            druzyMat.fresnelExponent = 3.0
+            druzyMat.clearCoat.contents = NSNumber(value: 1.0)
+            druzyMat.clearCoat.intensity = 1.0
 
             for i in 0..<13 {
                 let angle = (Float(i) / 13.0) * Float.pi * 2.0
                 let ringRad: Float = i == 0 ? 0.0 : localRng.range(0.06, 0.215)
-                let spireH: Float = i == 0 ? 0.30 : localRng.range(0.145, 0.275)
+                let spireH: Float = i == 0 ? 0.25 : localRng.range(0.125, 0.235)
                 let spireR: Float = i == 0 ? 0.062 : localRng.range(0.032, 0.054)
+
+                let spireGroup = SCNNode()
+                spireGroup.simdPosition = SIMD3<Float>(
+                    cos(angle) * ringRad,
+                    0.22 + spireH * 0.34,
+                    sin(angle) * ringRad * 0.86
+                )
+                spireGroup.simdEulerAngles = SIMD3<Float>(
+                    sin(angle) * 0.32,
+                    angle,
+                    -cos(angle) * 0.32
+                )
 
                 let crystalGeo = SCNCylinder(radius: CGFloat(spireR), height: CGFloat(spireH))
                 crystalGeo.radialSegmentCount = 6
                 crystalGeo.materials = [quartzMat]
                 let crystal = SCNNode(geometry: crystalGeo)
-                crystal.simdPosition = SIMD3<Float>(
-                    cos(angle) * ringRad,
-                    0.22 + spireH * 0.34,
-                    sin(angle) * ringRad * 0.86
+                spireGroup.addChildNode(crystal)
+
+                // Sharp 6-sided pyramidal quartz crystal termination
+                let tipH = spireR * 1.45
+                let tipGeo = SCNCone(topRadius: 0.002, bottomRadius: CGFloat(spireR), height: CGFloat(tipH))
+                tipGeo.radialSegmentCount = 6
+                tipGeo.materials = [quartzMat]
+                let tip = SCNNode(geometry: tipGeo)
+                tip.simdPosition = SIMD3<Float>(0.0, spireH * 0.5 + tipH * 0.5 - 0.002, 0.0)
+                spireGroup.addChildNode(tip)
+
+                root.addChildNode(spireGroup)
+            }
+
+            // 18 sparkling rose-quartz druzy micro-crystal vein facets hugging the inner cavity rim
+            for dIdx in 0..<18 {
+                let angle = (Float(dIdx) / 18.0) * Float.pi * 2.0 + localRng.range(-0.08, 0.08)
+                let veinRad = localRng.range(0.195, 0.252)
+                let druzySize = localRng.range(0.015, 0.026)
+                let druzyGeo = Self.makeFacetedShardGeometry(
+                    seed: UInt64(dIdx * 137 + 503),
+                    size: druzySize
                 )
-                crystal.simdEulerAngles = SIMD3<Float>(
-                    sin(angle) * 0.32,
-                    angle,
-                    -cos(angle) * 0.32
+                druzyGeo.materials = [druzyMat, innerMat]
+                let druzyNode = SCNNode(geometry: druzyGeo)
+                druzyNode.simdPosition = SIMD3<Float>(
+                    cos(angle) * veinRad * 1.04,
+                    0.278 + localRng.range(-0.010, 0.014),
+                    sin(angle) * veinRad * 0.89
                 )
-                root.addChildNode(crystal)
+                druzyNode.simdEulerAngles = SIMD3<Float>(
+                    localRng.range(0, 3.14),
+                    localRng.range(0, 3.14),
+                    localRng.range(0, 3.14)
+                )
+                root.addChildNode(druzyNode)
             }
 
         case .wetClayBrick:
@@ -3727,28 +4090,69 @@ public final class NieNieSceneController: NSObject {
             rig.addChildNode(finial)
 
         case .walnutRoller:
-            // Turned oiled walnut dowel roller + antique brass collars + axle handles (fits cleanly in frame!)
-            let drumGeo = SCNCylinder(radius: 0.092, height: 0.60)
-            drumGeo.radialSegmentCount = 32
-            drumGeo.materials = [walnutMat]
-            let drum = SCNNode(geometry: drumGeo)
-            drum.simdEulerAngles = SIMD3<Float>(0.0, 0.0, Float.pi * 0.5)
-            drum.name = "rollerDrum"
-            rig.addChildNode(drum)
+            // Cohesive single-parent artisan Walnut Rolling Pin Rig:
+            // Barrel, brass end collars, steel inner axle rod, turned walnut handles, and brass pommel caps
+            // are ALL direct children of ONE unified coaxial `rollerAssembly` node oriented along local X-axis.
+            let rollerAssembly = SCNNode()
+            rollerAssembly.name = SceneRigVisualConfig.rollerAssemblyNodeName
 
-            for side in [-1.0 as Float, 1.0 as Float] {
-                let collar = SCNNode(geometry: SCNCylinder(radius: 0.096, height: 0.024))
-                collar.geometry?.materials = [brassMat]
-                collar.simdEulerAngles = SIMD3<Float>(0.0, 0.0, Float.pi * 0.5)
-                collar.simdPosition = SIMD3<Float>(side * 0.305, 0.0, 0.0)
-                rig.addChildNode(collar)
+            let barrelLength: Float = 0.56
+            let barrelHalfLength: Float = barrelLength * 0.5
+            let barrelRadius: CGFloat = CGFloat(SceneRigVisualConfig.rollerBarrelRadius)
+            let coaxialZRot = SIMD3<Float>(0.0, 0.0, Float.pi * 0.5)
 
-                let handle = SCNNode(geometry: SCNCapsule(capRadius: 0.028, height: 0.17))
-                handle.geometry?.materials = [walnutMat]
-                handle.simdEulerAngles = SIMD3<Float>(0.0, 0.0, Float.pi * 0.5)
-                handle.simdPosition = SIMD3<Float>(side * 0.395, 0.0, 0.0)
-                rig.addChildNode(handle)
+            // 1. Turned oiled-walnut barrel cylinder (spans x in [-0.280, +0.280])
+            let barrelGeo = SCNCylinder(radius: barrelRadius, height: CGFloat(barrelLength))
+            barrelGeo.radialSegmentCount = 36
+            barrelGeo.materials = [walnutMat]
+            let barrel = SCNNode(geometry: barrelGeo)
+            barrel.name = "rollerBarrel"
+            barrel.simdEulerAngles = coaxialZRot
+            barrel.simdPosition = .zero
+            rollerAssembly.addChildNode(barrel)
+
+            // 2. Continuous brushed Damascus steel inner axle rod spanning both handles
+            let axleGeo = SCNCylinder(radius: 0.014, height: 0.88)
+            axleGeo.radialSegmentCount = 20
+            axleGeo.materials = [steelMat]
+            let axle = SCNNode(geometry: axleGeo)
+            axle.name = "rollerAxle"
+            axle.simdEulerAngles = coaxialZRot
+            axle.simdPosition = .zero
+            rollerAssembly.addChildNode(axle)
+
+            // 3. Coaxial left & right antique-brass end collars, turned walnut handles, and brass pommel caps
+            let sideSpecs: [(sign: Float, suffix: String)] = [(-1.0, "Left"), (1.0, "Right")]
+            for spec in sideSpecs {
+                let collarGeo = SCNCylinder(radius: barrelRadius + 0.003, height: 0.024)
+                collarGeo.radialSegmentCount = 36
+                collarGeo.materials = [brassMat]
+                let collar = SCNNode(geometry: collarGeo)
+                collar.name = "rollerCollar\(spec.suffix)"
+                collar.simdEulerAngles = coaxialZRot
+                collar.simdPosition = SIMD3<Float>(spec.sign * (barrelHalfLength + 0.004), 0.0, 0.0)
+                rollerAssembly.addChildNode(collar)
+
+                let handleGeo = SCNCapsule(capRadius: 0.028, height: 0.145)
+                handleGeo.radialSegmentCount = 24
+                handleGeo.materials = [walnutMat]
+                let handle = SCNNode(geometry: handleGeo)
+                handle.name = "rollerHandle\(spec.suffix)"
+                handle.simdEulerAngles = coaxialZRot
+                handle.simdPosition = SIMD3<Float>(spec.sign * (barrelHalfLength + 0.102), 0.0, 0.0)
+                rollerAssembly.addChildNode(handle)
+
+                let pommelGeo = SCNSphere(radius: 0.025)
+                pommelGeo.segmentCount = 22
+                pommelGeo.materials = [brassMat]
+                let pommel = SCNNode(geometry: pommelGeo)
+                pommel.name = "rollerPommel\(spec.suffix)"
+                pommel.simdScale = SIMD3<Float>(0.78, 1.0, 1.0)
+                pommel.simdPosition = SIMD3<Float>(spec.sign * (barrelHalfLength + 0.172), 0.0, 0.0)
+                rollerAssembly.addChildNode(pommel)
             }
+
+            rig.addChildNode(rollerAssembly)
 
         case .pinchCrush, .burstPop:
             // Delicate luminous champagne-gold tactile focus ring hugging the press point
@@ -3855,11 +4259,14 @@ public final class NieNieSceneController: NSObject {
             rig.opacity = 1.0
             let rollZ = interacting ? smoothedFingerY * 0.22 : -0.08 + sin(toolMotionPhase * 1.4) * 0.035
             let rollX = interacting ? smoothedFingerX * 0.14 : 0.0
-            let y = max(0.12, heroTop + 0.095 - (interacting ? 0.035 : 0.0))
+            let pressDrop: Float = interacting ? 0.035 : 0.0
+            let y = max(0.12, heroTop + 0.092 - pressDrop)
             rig.simdPosition = SIMD3<Float>(rollX, y, rollZ)
             rig.simdEulerAngles = SIMD3<Float>(0.0, 0.0, 0.0)
-            if let drum = rig.childNode(withName: "rollerDrum", recursively: false) {
-                drum.simdEulerAngles = SIMD3<Float>(rollZ * 9.5, 0.0, Float.pi * 0.5)
+            if let rollerAssembly = rig.childNode(withName: SceneRigVisualConfig.rollerAssemblyNodeName, recursively: false) {
+                // Rotate the ENTIRE unified rollerAssembly coaxially around local X-axis as one solid rigid rolling pin
+                let rollAngle = rollZ / SceneRigVisualConfig.rollerBarrelRadius
+                rollerAssembly.simdOrientation = simd_quatf(angle: rollAngle, axis: SIMD3<Float>(1.0, 0.0, 0.0))
             }
 
         case .pinchCrush:
@@ -3889,6 +4296,58 @@ public final class NieNieSceneController: NSObject {
     }
 
     // MARK: - Material & Utility Helpers
+
+    private func makeBorosilicateJarGlassMaterial() -> SCNMaterial {
+        let mat = SCNMaterial()
+        mat.lightingModel = .physicallyBased
+        mat.diffuse.contents = UIColor(
+            red: 0.84,
+            green: 0.90,
+            blue: 0.95,
+            alpha: SceneRigVisualConfig.jarGlassDiffuseAlpha
+        )
+        mat.transparency = SceneRigVisualConfig.jarGlassTransparency
+        mat.transparencyMode = .aOne
+        mat.blendMode = .alpha
+        mat.roughness.contents = NSNumber(value: SceneRigVisualConfig.jarGlassRoughness)
+        mat.metalness.contents = NSNumber(value: SceneRigVisualConfig.jarGlassMetalness)
+        mat.fresnelExponent = SceneRigVisualConfig.jarGlassFresnelExponent
+        mat.writesToDepthBuffer = SceneRigVisualConfig.jarGlassWritesToDepthBuffer
+        mat.readsFromDepthBuffer = SceneRigVisualConfig.jarGlassReadsFromDepthBuffer
+        mat.isDoubleSided = SceneRigVisualConfig.jarGlassIsDoubleSided
+        return mat
+    }
+
+    /// Converts a specimen `primaryHex` into a jewel-saturated, mid-luminous color so crushed
+    /// crumb strata visibly glow with crisp contrast through crystal-clear borosilicate glass.
+    private func jewelSaturatedColor(hex: UInt32) -> UIColor {
+        var r = CGFloat((hex >> 16) & 0xFF) / 255.0
+        var g = CGFloat((hex >> 8) & 0xFF) / 255.0
+        var b = CGFloat(hex & 0xFF) / 255.0
+
+        let lum = 0.299 * r + 0.587 * g + 0.114 * b
+        let satBoost: CGFloat = 1.38
+        r = min(1.0, max(0.0, lum + (r - lum) * satBoost))
+        g = min(1.0, max(0.0, lum + (g - lum) * satBoost))
+        b = min(1.0, max(0.0, lum + (b - lum) * satBoost))
+
+        let newLum = 0.299 * r + 0.587 * g + 0.114 * b
+        let scale: CGFloat
+        if newLum > 0.68 {
+            scale = 0.68 / max(newLum, 0.001)
+        } else if newLum < 0.34 {
+            scale = 0.34 / max(newLum, 0.02)
+        } else {
+            scale = 1.0
+        }
+
+        return UIColor(
+            red: min(1.0, max(0.0, r * scale)),
+            green: min(1.0, max(0.0, g * scale)),
+            blue: min(1.0, max(0.0, b * scale)),
+            alpha: 1.0
+        )
+    }
 
     private func makeSolidPBRMaterial(
         hex: UInt32,

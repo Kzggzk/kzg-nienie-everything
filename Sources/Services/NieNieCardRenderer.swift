@@ -40,13 +40,17 @@ public enum NieNieCardRenderer {
         record: CompletedCrushRecord,
         specimen: ASMRSpecimen,
         language: NieNieLanguage,
-        isDarkTheme: Bool
+        isDarkTheme: Bool,
+        eqPreset: BinauralEQPreset = .standardMacro,
+        stereoBalance: Double = 0.0
     ) -> Data? {
         guard let image = renderSessionCardImage(
             record: record,
             specimen: specimen,
             language: language,
-            isDarkTheme: isDarkTheme
+            isDarkTheme: isDarkTheme,
+            eqPreset: eqPreset,
+            stereoBalance: stereoBalance
         ) else {
             return nil
         }
@@ -58,7 +62,9 @@ public enum NieNieCardRenderer {
         record: CompletedCrushRecord,
         specimen: ASMRSpecimen,
         language: NieNieLanguage,
-        isDarkTheme: Bool
+        isDarkTheme: Bool,
+        eqPreset: BinauralEQPreset = .standardMacro,
+        stereoBalance: Double = 0.0
     ) -> UIImage? {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1.0
@@ -67,6 +73,7 @@ public enum NieNieCardRenderer {
 
         let colors = MonographPalette(isDark: isDarkTheme)
         let isZH = language.isChinese
+        let clampedBalance = stereoBalance.isFinite ? min(1.0, max(-1.0, stereoBalance)) : 0.0
 
         let renderer = UIGraphicsImageRenderer(size: cardSize, format: format)
         return renderer.image { rendererContext in
@@ -76,8 +83,24 @@ public enum NieNieCardRenderer {
             drawMasthead(in: ctx, colors: colors, record: record, specimen: specimen, isZH: isZH)
             drawSpecimenHeader(in: ctx, colors: colors, specimen: specimen, isZH: isZH)
             drawTingleMedallion(in: ctx, colors: colors, record: record, language: language)
-            drawAcousticWaveformPanel(in: ctx, colors: colors, record: record, specimen: specimen, language: language, isZH: isZH)
+            drawAcousticWaveformPanel(
+                in: ctx,
+                colors: colors,
+                record: record,
+                specimen: specimen,
+                language: language,
+                isZH: isZH,
+                eqPreset: eqPreset
+            )
             drawTelemetryGrid(in: ctx, colors: colors, record: record, language: language, isZH: isZH)
+            drawBinauralBalanceAndEQStrip(
+                in: ctx,
+                colors: colors,
+                language: language,
+                isZH: isZH,
+                eqPreset: eqPreset,
+                stereoBalance: clampedBalance
+            )
             drawAcousticNotesAndPhysicalDNA(in: ctx, colors: colors, specimen: specimen, isZH: isZH)
             drawProvenanceAndStudioSeal(in: ctx, colors: colors, record: record, language: language, isZH: isZH)
         }
@@ -88,7 +111,8 @@ public enum NieNieCardRenderer {
     public static func renderSingleSessionMarkdown(
         record: CompletedCrushRecord,
         specimen: ASMRSpecimen,
-        language: NieNieLanguage
+        language: NieNieLanguage,
+        eqPreset: BinauralEQPreset = .standardMacro
     ) -> String {
         let isZH = language.isChinese
         let isoTimestamp = formatISO8601(record.createdAt)
@@ -99,6 +123,7 @@ public enum NieNieCardRenderer {
         let toolTitle = record.tool.title(isChinese: isZH)
         let studioTitle = record.studio.title(isChinese: isZH)
         let profileTitle = specimen.acousticProfile.title(isChinese: isZH)
+        let eqTitle = eqPreset.title(isChinese: isZH)
         let frequencyBand = specimen.acousticProfile.dominantFrequencyBandLabel
         let durationLabel = formatDuration(record.durationSeconds, isZH: isZH)
         let notes = normalizedNotes(for: specimen, isZH: isZH)
@@ -113,6 +138,7 @@ public enum NieNieCardRenderer {
         lines.append("family: \"\(yamlEscaped(specimen.family.rawValue))\"")
         lines.append("tier: \"\(specimen.isFree ? "free" : "vault")\"")
         lines.append("acoustic_profile: \"\(yamlEscaped(specimen.acousticProfile.rawValue))\"")
+        lines.append("eq_preset: \"\(yamlEscaped(eqPreset.rawValue))\"")
         lines.append("frequency_band: \"\(yamlEscaped(frequencyBand))\"")
         lines.append("tool: \"\(yamlEscaped(record.tool.rawValue))\"")
         lines.append("studio: \"\(yamlEscaped(record.studio.rawValue))\"")
@@ -123,7 +149,7 @@ public enum NieNieCardRenderer {
         lines.append("duration_seconds: \(String(format: "%.1f", record.durationSeconds))")
         lines.append("favorite: \(record.isPinnedFavorite ? "true" : "false")")
         lines.append("recorded_at: \"\(isoTimestamp)\"")
-        lines.append("tags: [nienie, asmr, \(specimen.family.rawValue), \(specimen.acousticProfile.rawValue)]")
+        lines.append("tags: [nienie, asmr, \(specimen.family.rawValue), \(specimen.acousticProfile.rawValue), \(eqPreset.rawValue)]")
         lines.append("---")
         lines.append("")
         lines.append("# \(primaryTitle) · \(secondaryTitle)")
@@ -144,6 +170,7 @@ public enum NieNieCardRenderer {
             lines.append("| 声学台面 | \(studioTitle) |")
             lines.append("| 材质系列 | \(familyTitle) |")
             lines.append("| 声学模型 | \(profileTitle) (`\(frequencyBand)`) |")
+            lines.append("| \(NieNieL10n.Monograph.eqProfileLabel(language)) | \(eqTitle) (`\(eqPreset.rawValue)`) |")
             lines.append("| 记录时间 | \(displayTimestamp) |")
             lines.append("")
             lines.append("## 声学质地风味")
@@ -175,6 +202,7 @@ public enum NieNieCardRenderer {
             lines.append("| Studio Soundstage | \(studioTitle) |")
             lines.append("| Specimen Family | \(familyTitle) |")
             lines.append("| Acoustic Model | \(profileTitle) (`\(frequencyBand)`) |")
+            lines.append("| \(NieNieL10n.Monograph.eqProfileLabel(language)) | \(eqTitle) (`\(eqPreset.rawValue)`) |")
             lines.append("| Recorded At | \(displayTimestamp) |")
             lines.append("")
             lines.append("## ASMR Acoustic Notes")
@@ -785,9 +813,10 @@ public enum NieNieCardRenderer {
         record: CompletedCrushRecord,
         specimen: ASMRSpecimen,
         language: NieNieLanguage,
-        isZH: Bool
+        isZH: Bool,
+        eqPreset: BinauralEQPreset
     ) {
-        let panelRect = CGRect(x: 84.0, y: 446.0, width: 912.0, height: 298.0)
+        let panelRect = CGRect(x: 84.0, y: 442.0, width: 912.0, height: 274.0)
         drawRoundedPanel(
             in: ctx,
             rect: panelRect,
@@ -801,7 +830,7 @@ public enum NieNieCardRenderer {
         let headerLeft = NieNieL10n.Export.acousticSignatureLabel(language)
         drawText(
             headerLeft,
-            in: CGRect(x: panelRect.minX + 28.0, y: panelRect.minY + 20.0, width: 470.0, height: 24.0),
+            in: CGRect(x: panelRect.minX + 28.0, y: panelRect.minY + 18.0, width: 470.0, height: 24.0),
             font: monoFont(size: 14.0, weight: .semibold),
             color: colors.meterMuted,
             alignment: .left,
@@ -811,7 +840,7 @@ public enum NieNieCardRenderer {
         let profileBadge = "\(specimen.acousticProfile.title(isChinese: isZH))  ·  \(specimen.acousticProfile.dominantFrequencyBandLabel)"
         drawText(
             profileBadge,
-            in: CGRect(x: panelRect.maxX - 420.0, y: panelRect.minY + 20.0, width: 392.0, height: 24.0),
+            in: CGRect(x: panelRect.maxX - 420.0, y: panelRect.minY + 18.0, width: 392.0, height: 24.0),
             font: monoFont(size: 14.0, weight: .semibold),
             color: uiColor(hex: 0xE6BC76, alpha: 1.0),
             alignment: .right,
@@ -821,9 +850,9 @@ public enum NieNieCardRenderer {
         // Inner spectrogram plot area
         let plotRect = CGRect(
             x: panelRect.minX + 64.0,
-            y: panelRect.minY + 62.0,
+            y: panelRect.minY + 56.0,
             width: panelRect.width - 128.0,
-            height: 184.0
+            height: 166.0
         )
         let baselineY = plotRect.minY + plotRect.height * 0.72
 
@@ -897,7 +926,7 @@ public enum NieNieCardRenderer {
         )
 
         // Generate 24 physically-shaped acoustic signature bars
-        let bars = acousticSignatureBars24(specimen: specimen, record: record)
+        let bars = acousticSignatureBars24(specimen: specimen, record: record, eqPreset: eqPreset)
         let barCount = bars.count
         let slotWidth = plotRect.width / CGFloat(barCount)
         let barWidth = max(10.0, slotWidth * 0.54)
@@ -968,7 +997,7 @@ public enum NieNieCardRenderer {
             }
             drawText(
                 label,
-                in: CGRect(x: rectX, y: panelRect.maxY - 38.0, width: 86.0, height: 20.0),
+                in: CGRect(x: rectX, y: panelRect.maxY - 34.0, width: 86.0, height: 20.0),
                 font: monoFont(size: 12.0, weight: .medium),
                 color: colors.meterMuted,
                 alignment: align,
@@ -985,8 +1014,8 @@ public enum NieNieCardRenderer {
         language: NieNieLanguage,
         isZH: Bool
     ) {
-        let gridY: CGFloat = 768.0
-        let tileHeight: CGFloat = 152.0
+        let gridY: CGFloat = 736.0
+        let tileHeight: CGFloat = 140.0
         let gap: CGFloat = 16.0
         let totalWidth: CGFloat = 912.0
         let tileWidth = (totalWidth - gap * 3.0) / 4.0
@@ -1090,7 +1119,7 @@ public enum NieNieCardRenderer {
 
             drawText(
                 metric.value,
-                in: CGRect(x: rect.minX + 20.0, y: rect.minY + 62.0, width: maxValWidth, height: 44.0),
+                in: CGRect(x: rect.minX + 20.0, y: rect.minY + 56.0, width: maxValWidth, height: 42.0),
                 font: valFont,
                 color: colors.inkPrimary,
                 alignment: .left,
@@ -1100,12 +1129,262 @@ public enum NieNieCardRenderer {
             // Footer micro-caption
             drawText(
                 metric.sub,
-                in: CGRect(x: rect.minX + 20.0, y: rect.maxY - 34.0, width: maxValWidth, height: 20.0),
+                in: CGRect(x: rect.minX + 20.0, y: rect.maxY - 30.0, width: maxValWidth, height: 20.0),
                 font: monoFont(size: 11.5, weight: .medium),
                 color: colors.inkMuted,
                 alignment: .left,
                 kern: 0.6
             )
+        }
+    }
+
+    @MainActor
+    private static func drawBinauralBalanceAndEQStrip(
+        in ctx: CGContext,
+        colors: MonographPalette,
+        language: NieNieLanguage,
+        isZH: Bool,
+        eqPreset: BinauralEQPreset,
+        stereoBalance: Double
+    ) {
+        let stripRect = CGRect(x: 84.0, y: 892.0, width: 912.0, height: 66.0)
+        drawRoundedPanel(
+            in: ctx,
+            rect: stripRect,
+            radius: 16.0,
+            fill: colors.meterWellSurface,
+            stroke: colors.goldHairline,
+            lineWidth: 1.2
+        )
+
+        let clampedBalance = stereoBalance.isFinite ? min(1.0, max(-1.0, stereoBalance)) : 0.0
+        let normalized = CGFloat((clampedBalance + 1.0) * 0.5)
+        let leftCyan = uiColor(hex: 0x78C7D4, alpha: 1.0)
+        let rightGold = uiColor(hex: 0xE6BC76, alpha: 1.0)
+        let meterInk = uiColor(hex: 0xF4F1EA, alpha: 1.0)
+
+        // Left: Binaural Stereo L/R Balance Meter (`L ───●─── R`)
+        let fieldLabel = NieNieL10n.Monograph.binauralBalance(language)
+        let fieldFontSize = fittedFontSize(
+            for: fieldLabel,
+            maxWidth: 134.0,
+            preferredSize: 12.5,
+            minSize: 10.5,
+            makeFont: { monoFont(size: $0, weight: .semibold) }
+        )
+        drawText(
+            fieldLabel,
+            in: CGRect(x: stripRect.minX + 24.0, y: stripRect.midY - 9.0, width: 134.0, height: 18.0),
+            font: monoFont(size: fieldFontSize, weight: .semibold),
+            color: colors.meterMuted,
+            alignment: .left,
+            kern: isZH ? 0.6 : 0.5
+        )
+
+        let leftTitle = NieNieL10n.Monograph.leftChannel(language)
+        drawText(
+            leftTitle,
+            in: CGRect(x: stripRect.minX + 162.0, y: stripRect.midY - 9.5, width: 50.0, height: 19.0),
+            font: monoFont(size: 12.0, weight: .bold),
+            color: leftCyan,
+            alignment: .right,
+            kern: 0.3
+        )
+
+        let trackX = stripRect.minX + 222.0
+        let trackWidth: CGFloat = 188.0
+        let trackCenterX = trackX + trackWidth * 0.5
+        let trackMidY = stripRect.midY
+        let trackRect = CGRect(x: trackX, y: trackMidY - 3.0, width: trackWidth, height: 6.0)
+
+        ctx.saveGState()
+        // Recessed balance rail track
+        let trackPath = UIBezierPath(roundedRect: trackRect, cornerRadius: 3.0)
+        ctx.setFillColor(uiColor(hex: 0xF4F1EA, alpha: 0.14).cgColor)
+        ctx.addPath(trackPath.cgPath)
+        ctx.fillPath()
+
+        // 9 calibrated tick graduations (-1.0 ... +1.0)
+        for tickIndex in 0...8 {
+            let frac = CGFloat(tickIndex) / 8.0
+            let tx = trackX + frac * trackWidth
+            let isCenter = (tickIndex == 4)
+            let halfH: CGFloat = isCenter ? 10.0 : 5.5
+            ctx.setStrokeColor(
+                uiColor(hex: isCenter ? 0xD8A85C : 0xF4F1EA, alpha: isCenter ? 0.55 : 0.22).cgColor
+            )
+            ctx.setLineWidth(isCenter ? 1.4 : 0.9)
+            ctx.beginPath()
+            ctx.move(to: CGPoint(x: tx, y: trackMidY - halfH))
+            ctx.addLine(to: CGPoint(x: tx, y: trackMidY + halfH))
+            ctx.strokePath()
+        }
+
+        // Calibrated stereo deflection span from center to indicator pearl
+        let knobX = trackX + normalized * trackWidth
+        let knobTint: UIColor
+        if clampedBalance < -0.04 {
+            knobTint = leftCyan
+        } else if clampedBalance > 0.04 {
+            knobTint = rightGold
+        } else {
+            knobTint = uiColor(hex: 0xD8A85C, alpha: 1.0)
+        }
+
+        if abs(knobX - trackCenterX) > 2.0 {
+            let spanX = min(trackCenterX, knobX)
+            let spanW = abs(knobX - trackCenterX)
+            let spanRect = CGRect(x: spanX, y: trackMidY - 3.0, width: spanW, height: 6.0)
+            let spanPath = UIBezierPath(roundedRect: spanRect, cornerRadius: 3.0)
+            ctx.setFillColor(knobTint.withAlphaComponent(0.85).cgColor)
+            ctx.addPath(spanPath.cgPath)
+            ctx.fillPath()
+        }
+
+        // Precision stereo balance indicator pearl
+        let haloRect = CGRect(x: knobX - 10.0, y: trackMidY - 10.0, width: 20.0, height: 20.0)
+        ctx.setFillColor(knobTint.withAlphaComponent(0.26).cgColor)
+        ctx.fillEllipse(in: haloRect)
+
+        let coreRect = CGRect(x: knobX - 6.0, y: trackMidY - 6.0, width: 12.0, height: 12.0)
+        ctx.setFillColor(knobTint.cgColor)
+        ctx.fillEllipse(in: coreRect)
+
+        let specRect = CGRect(x: knobX - 2.2, y: trackMidY - 2.2, width: 4.4, height: 4.4)
+        ctx.setFillColor(meterInk.cgColor)
+        ctx.fillEllipse(in: specRect)
+        ctx.restoreGState()
+
+        let rightTitle = NieNieL10n.Monograph.rightChannel(language)
+        drawText(
+            rightTitle,
+            in: CGRect(x: trackX + trackWidth + 10.0, y: stripRect.midY - 9.5, width: 50.0, height: 19.0),
+            font: monoFont(size: 12.0, weight: .bold),
+            color: rightGold,
+            alignment: .left,
+            kern: 0.3
+        )
+
+        let balancePct = Int((abs(clampedBalance) * 100.0).rounded())
+        let balanceReadout: String
+        if balancePct < 4 {
+            balanceReadout = "C 0%"
+        } else if clampedBalance < 0.0 {
+            balanceReadout = "L\(balancePct)%"
+        } else {
+            balanceReadout = "R\(balancePct)%"
+        }
+        drawText(
+            balanceReadout,
+            in: CGRect(x: stripRect.minX + 472.0, y: stripRect.midY - 9.0, width: 54.0, height: 18.0),
+            font: monoFont(size: 12.0, weight: .semibold),
+            color: meterInk,
+            alignment: .right,
+            kern: 0.2
+        )
+
+        // Vertical architectural divider between Binaural Meter and EQ Badge
+        let splitX = stripRect.minX + 542.0
+        drawHairline(
+            in: ctx,
+            from: CGPoint(x: splitX, y: stripRect.minY + 14.0),
+            to: CGPoint(x: splitX, y: stripRect.maxY - 14.0),
+            color: uiColor(hex: 0xD8A85C, alpha: 0.32),
+            width: 1.0
+        )
+
+        // Right: Active EQ Preset Badge
+        let eqLabel = NieNieL10n.Monograph.eqProfileLabel(language)
+        let eqLabelFontSize = fittedFontSize(
+            for: eqLabel,
+            maxWidth: 102.0,
+            preferredSize: 12.0,
+            minSize: 10.0,
+            makeFont: { monoFont(size: $0, weight: .semibold) }
+        )
+        drawText(
+            eqLabel,
+            in: CGRect(x: splitX + 18.0, y: stripRect.midY - 9.0, width: 102.0, height: 18.0),
+            font: monoFont(size: eqLabelFontSize, weight: .semibold),
+            color: colors.meterMuted,
+            alignment: .left,
+            kern: 0.4
+        )
+
+        let eqAccent = eqPresetAccentColor(for: eqPreset)
+        let eqTag = eqPresetCurveTag(for: eqPreset)
+        let eqPillRect = CGRect(
+            x: splitX + 126.0,
+            y: stripRect.midY - 17.0,
+            width: 222.0,
+            height: 34.0
+        )
+        drawRoundedPanel(
+            in: ctx,
+            rect: eqPillRect,
+            radius: 17.0,
+            fill: eqAccent.withAlphaComponent(0.18),
+            stroke: eqAccent.withAlphaComponent(0.68),
+            lineWidth: 1.2
+        )
+
+        let eqDotRect = CGRect(x: eqPillRect.minX + 13.0, y: eqPillRect.midY - 4.5, width: 9.0, height: 9.0)
+        ctx.saveGState()
+        ctx.setFillColor(eqAccent.cgColor)
+        ctx.fillEllipse(in: eqDotRect)
+        ctx.restoreGState()
+
+        let eqTitle = eqPreset.title(isChinese: isZH)
+        let eqTitleMaxW: CGFloat = 134.0
+        let eqTitleSize = fittedFontSize(
+            for: eqTitle,
+            maxWidth: eqTitleMaxW,
+            preferredSize: 14.5,
+            minSize: 11.5,
+            makeFont: { sansFont(size: $0, weight: .semibold) }
+        )
+        drawText(
+            eqTitle,
+            in: CGRect(x: eqPillRect.minX + 29.0, y: eqPillRect.midY - 10.0, width: eqTitleMaxW, height: 20.0),
+            font: sansFont(size: eqTitleSize, weight: .semibold),
+            color: meterInk,
+            alignment: .left,
+            kern: 0.2
+        )
+
+        drawText(
+            eqTag,
+            in: CGRect(x: eqPillRect.maxX - 58.0, y: eqPillRect.midY - 8.0, width: 46.0, height: 16.0),
+            font: monoFont(size: 10.5, weight: .bold),
+            color: eqAccent,
+            alignment: .right,
+            kern: 0.5
+        )
+    }
+
+    private static func eqPresetAccentColor(for preset: BinauralEQPreset) -> UIColor {
+        switch preset {
+        case .standardMacro:
+            return uiColor(hex: 0xE6BC76, alpha: 1.0)
+        case .ultraCloseWhisper:
+            return uiColor(hex: 0xB89EE8, alpha: 1.0)
+        case .subZeroCrisp:
+            return uiColor(hex: 0x78C7D4, alpha: 1.0)
+        case .deepRelaxBass:
+            return uiColor(hex: 0x6EE0A8, alpha: 1.0)
+        }
+    }
+
+    private static func eqPresetCurveTag(for preset: BinauralEQPreset) -> String {
+        switch preset {
+        case .standardMacro:
+            return "REF"
+        case .ultraCloseWhisper:
+            return "AIR+"
+        case .subZeroCrisp:
+            return "HI-Q"
+        case .deepRelaxBass:
+            return "LOW+"
         }
     }
 
@@ -1116,11 +1395,11 @@ public enum NieNieCardRenderer {
         specimen: ASMRSpecimen,
         isZH: Bool
     ) {
-        let sectionY: CGFloat = 946.0
+        let sectionY: CGFloat = 976.0
         let label = isZH ? "ASMR 声学质地风味" : "ASMR ACOUSTIC NOTES"
         drawText(
             label,
-            in: CGRect(x: 84.0, y: sectionY, width: 420.0, height: 22.0),
+            in: CGRect(x: 84.0, y: sectionY, width: 420.0, height: 20.0),
             font: monoFont(size: 13.0, weight: .semibold),
             color: colors.accentGoldText,
             alignment: .left,
@@ -1131,8 +1410,8 @@ public enum NieNieCardRenderer {
         let chipCount = max(1, min(3, notes.count))
         let gap: CGFloat = 16.0
         let chipWidth = (912.0 - gap * CGFloat(chipCount - 1)) / CGFloat(chipCount)
-        let chipY: CGFloat = sectionY + 30.0
-        let chipHeight: CGFloat = 52.0
+        let chipY: CGFloat = sectionY + 26.0
+        let chipHeight: CGFloat = 46.0
         let dotColors: [UIColor] = [colors.accentGold, colors.frostCyan, colors.mintJade]
 
         for idx in 0..<chipCount {
@@ -1141,15 +1420,15 @@ public enum NieNieCardRenderer {
             drawRoundedPanel(
                 in: ctx,
                 rect: rect,
-                radius: 26.0,
+                radius: 23.0,
                 fill: colors.surfaceElevated,
                 stroke: colors.goldHairline.withAlphaComponent(0.65),
                 lineWidth: 1.1
             )
 
             // Tactile diamond bullet
-            let dotC = CGPoint(x: rect.minX + 26.0, y: rect.midY)
-            let dr: CGFloat = 5.0
+            let dotC = CGPoint(x: rect.minX + 24.0, y: rect.midY)
+            let dr: CGFloat = 4.8
             ctx.saveGState()
             ctx.setFillColor(dotColors[idx % dotColors.count].cgColor)
             ctx.beginPath()
@@ -1161,17 +1440,17 @@ public enum NieNieCardRenderer {
             ctx.fillPath()
             ctx.restoreGState()
 
-            let textWidth = chipWidth - 58.0
+            let textWidth = chipWidth - 54.0
             let chipFontSize = fittedFontSize(
                 for: notes[idx],
                 maxWidth: textWidth,
-                preferredSize: 20.0,
-                minSize: 15.0,
+                preferredSize: 19.0,
+                minSize: 14.5,
                 makeFont: { sansFont(size: $0, weight: .semibold) }
             )
             drawText(
                 notes[idx],
-                in: CGRect(x: rect.minX + 42.0, y: rect.midY - 13.0, width: textWidth, height: 26.0),
+                in: CGRect(x: rect.minX + 40.0, y: rect.midY - 12.0, width: textWidth, height: 24.0),
                 font: sansFont(size: chipFontSize, weight: .semibold),
                 color: colors.inkPrimary,
                 alignment: .left,
@@ -1180,7 +1459,7 @@ public enum NieNieCardRenderer {
         }
 
         // Physical Material DNA Micro-Gauges (Hardness / Brittleness / Wetness)
-        let gaugeY: CGFloat = chipY + chipHeight + 22.0
+        let gaugeY: CGFloat = chipY + chipHeight + 16.0
         let gaugeGap: CGFloat = 24.0
         let gaugeW = (912.0 - gaugeGap * 2.0) / 3.0
         let gauges: [(title: String, value: Double, tint: UIColor)] = [
@@ -1211,7 +1490,7 @@ public enum NieNieCardRenderer {
                 kern: 0.3
             )
 
-            let trackRect = CGRect(x: gx, y: gaugeY + 24.0, width: gaugeW, height: 6.0)
+            let trackRect = CGRect(x: gx, y: gaugeY + 22.0, width: gaugeW, height: 6.0)
             let trackPath = UIBezierPath(roundedRect: trackRect, cornerRadius: 3.0)
             ctx.setFillColor(colors.surfaceSubtle.cgColor)
             ctx.addPath(trackPath.cgPath)
@@ -1219,7 +1498,7 @@ public enum NieNieCardRenderer {
 
             if clamped > 0.005 {
                 let fillW = max(6.0, gaugeW * CGFloat(clamped))
-                let fillRect = CGRect(x: gx, y: gaugeY + 24.0, width: fillW, height: 6.0)
+                let fillRect = CGRect(x: gx, y: gaugeY + 22.0, width: fillW, height: 6.0)
                 let fillPath = UIBezierPath(roundedRect: fillRect, cornerRadius: 3.0)
                 ctx.setFillColor(gauge.tint.cgColor)
                 ctx.addPath(fillPath.cgPath)
@@ -1236,7 +1515,7 @@ public enum NieNieCardRenderer {
         language: NieNieLanguage,
         isZH: Bool
     ) {
-        let dividerY: CGFloat = 1104.0
+        let dividerY: CGFloat = 1112.0
         drawHairline(
             in: ctx,
             from: CGPoint(x: 84.0, y: dividerY),
@@ -1251,7 +1530,7 @@ public enum NieNieCardRenderer {
             : "STUDIO SURFACE PROVENANCE"
         drawText(
             provLabel,
-            in: CGRect(x: 84.0, y: 1126.0, width: 720.0, height: 22.0),
+            in: CGRect(x: 84.0, y: 1132.0, width: 720.0, height: 20.0),
             font: monoFont(size: 13.0, weight: .semibold),
             color: colors.accentGoldText,
             alignment: .left,
@@ -1263,8 +1542,8 @@ public enum NieNieCardRenderer {
         let studioHeadline = "\(studioName)  ·  \(kelvin)K"
         drawText(
             studioHeadline,
-            in: CGRect(x: 84.0, y: 1154.0, width: 730.0, height: 34.0),
-            font: serifFont(size: 26.0, weight: .semibold),
+            in: CGRect(x: 84.0, y: 1158.0, width: 730.0, height: 32.0),
+            font: serifFont(size: 25.0, weight: .semibold),
             color: colors.inkPrimary,
             alignment: .left,
             kern: 0.4
@@ -1272,7 +1551,7 @@ public enum NieNieCardRenderer {
 
         drawParagraph(
             record.studio.subtitle(isChinese: isZH),
-            in: CGRect(x: 84.0, y: 1192.0, width: 740.0, height: 48.0),
+            in: CGRect(x: 84.0, y: 1194.0, width: 740.0, height: 46.0),
             font: sansFont(size: 15.5, weight: .regular),
             color: colors.inkSecondary,
             lineSpacing: 4.0
@@ -1289,7 +1568,7 @@ public enum NieNieCardRenderer {
         )
 
         // Right Crimson Studio Stamp Seal (`捏捏`)
-        let sealRect = CGRect(x: 874.0, y: 1134.0, width: 122.0, height: 122.0)
+        let sealRect = CGRect(x: 874.0, y: 1138.0, width: 122.0, height: 122.0)
         drawCrimsonStudioSeal(in: ctx, rect: sealRect, colors: colors)
     }
 
@@ -1371,7 +1650,8 @@ public enum NieNieCardRenderer {
 
     private static func acousticSignatureBars24(
         specimen: ASMRSpecimen,
-        record: CompletedCrushRecord
+        record: CompletedCrushRecord,
+        eqPreset: BinauralEQPreset = .standardMacro
     ) -> [Double] {
         let baseProfile: [Double]
         switch specimen.acousticProfile {
@@ -1473,7 +1753,7 @@ public enum NieNieCardRenderer {
             ]
         }
 
-        // Deterministically personalize each bar subtly by specimen ID + session score/combo
+        // Deterministically personalize each bar subtly by specimen ID + session score/combo + active EQ curve
         let seed = stableHash(specimen.id)
         let energyBoost = 0.84 + (Double(record.tingleScore) / 100.0) * 0.16
         let comboTilt = min(0.08, Double(record.comboPeak) * 0.0025)
@@ -1482,7 +1762,18 @@ public enum NieNieCardRenderer {
             let phase = Double((seed &+ UInt64(idx * 37)) % 100) / 100.0
             let microJitter = (phase - 0.5) * 0.08
             let tilt = (Double(idx) / 23.0 - 0.5) * comboTilt
-            let shaped = (base + microJitter + tilt) * energyBoost
+            let eqCurveMultiplier: Double
+            switch eqPreset {
+            case .standardMacro:
+                eqCurveMultiplier = 1.0
+            case .ultraCloseWhisper:
+                eqCurveMultiplier = (idx >= 14) ? 1.14 : (idx <= 5 ? 0.92 : 1.02)
+            case .subZeroCrisp:
+                eqCurveMultiplier = (idx >= 16) ? 1.18 : (idx <= 6 ? 0.88 : 1.03)
+            case .deepRelaxBass:
+                eqCurveMultiplier = (idx <= 7) ? 1.22 : (idx >= 18 ? 0.72 : 0.96)
+            }
+            let shaped = (base + microJitter + tilt) * energyBoost * eqCurveMultiplier
             return min(0.98, max(0.10, shaped))
         }
     }

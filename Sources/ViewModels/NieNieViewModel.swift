@@ -87,6 +87,8 @@ public final class NieNieViewModel: ObservableObject {
     @Published public var audioSettings: NieNieAudioSettings
     @Published public var eqPreset: BinauralEQPreset
     @Published public var endlessFlowEnabled: Bool
+    @Published public var activePlaylist: ASMRPlaylistPreset?
+    @Published public var playlistCursorIndex: Int
     @Published public var vaultSearchQuery: String
     @Published public var initialVaultFilterRaw: String
     @Published public var hapticsEnabled: Bool
@@ -179,6 +181,8 @@ public final class NieNieViewModel: ObservableObject {
         self.audioSettings = loadedAudio
         self.eqPreset = .standardMacro
         self.endlessFlowEnabled = false
+        self.activePlaylist = nil
+        self.playlistCursorIndex = 0
         self.vaultSearchQuery = ""
         self.initialVaultFilterRaw = "all"
         self.hapticsEnabled = loadedPrefs.hapticsEnabled
@@ -454,6 +458,8 @@ public final class NieNieViewModel: ObservableObject {
         var requestedToolRaw: String?
         var requestedProgress: String?
         var requestedSheet: String?
+        var requestedPlaylistRaw: String?
+        var requestedEQ: BinauralEQPreset?
         var shouldSeedHistory = false
         var shouldUnlockAll = false
 
@@ -493,9 +499,12 @@ public final class NieNieViewModel: ObservableObject {
                 let value = String(arg.dropFirst("--uitest-eq=".count))
                 if let parsedEQ = BinauralEQPreset(rawValue: value)
                     ?? BinauralEQPreset.allCases.first(where: { $0.rawValue.lowercased() == value.lowercased() }) {
+                    requestedEQ = parsedEQ
                     eqPreset = parsedEQ
                     audioEngine.setEQPreset(parsedEQ)
                 }
+            } else if arg.hasPrefix("--uitest-playlist=") {
+                requestedPlaylistRaw = String(arg.dropFirst("--uitest-playlist=".count))
             } else if arg.hasPrefix("--uitest-vault-filter=") {
                 let value = String(arg.dropFirst("--uitest-vault-filter=".count)).lowercased()
                 if value == "all" || value == "free" || value == "pro"
@@ -523,12 +532,30 @@ public final class NieNieViewModel: ObservableObject {
             seedUITestHistoryInMemory()
         }
 
+        // Apply requested curated ASMR playlist before explicit specimen/tool/sheet overrides.
+        if let playlistRaw = requestedPlaylistRaw,
+           let preset = NieNieCatalog.playlist(for: playlistRaw) {
+            startPlaylist(preset)
+            if let explicitEQ = requestedEQ {
+                eqPreset = explicitEQ
+                audioEngine.setEQPreset(explicitEQ)
+            }
+        }
+
         // Apply requested specimen & tool cleanly.
         if let specID = requestedSpecimenID, let specimen = NieNieCatalog.specimen(id: specID) {
             selectedSpecimen = specimen
             activeTool = specimen.primaryTool
             session = TactileSessionState.fresh(for: specimen, tool: specimen.primaryTool)
             hasCommittedCurrentSession = false
+            if let playlist = activePlaylist {
+                if let idx = playlist.specimenIDs.firstIndex(of: specimen.id) {
+                    playlistCursorIndex = idx
+                } else {
+                    activePlaylist = nil
+                    playlistCursorIndex = 0
+                }
+            }
             if specimen.isFree == false {
                 paywallTargetSpecimen = specimen
             }
@@ -563,6 +590,12 @@ public final class NieNieViewModel: ObservableObject {
         case "specimen":
             if let specimenID = firstArg, let specimen = NieNieCatalog.specimen(id: specimenID) {
                 selectSpecimen(specimen)
+            } else {
+                presentSheet(.specimenVault)
+            }
+        case "playlist":
+            if let playlistRaw = firstArg, let preset = NieNieCatalog.playlist(for: playlistRaw) {
+                startPlaylist(preset)
             } else {
                 presentSheet(.specimenVault)
             }
@@ -715,6 +748,15 @@ public final class NieNieViewModel: ObservableObject {
         hasCommittedCurrentSession = false
         hasSeededUITestProgress = false
         hasSeededUITestSpectrum = false
+
+        if let playlist = activePlaylist {
+            if let indexInPlaylist = playlist.specimenIDs.firstIndex(of: specimen.id) {
+                playlistCursorIndex = indexInPlaylist
+            } else {
+                activePlaylist = nil
+                playlistCursorIndex = 0
+            }
+        }
 
         persistPreferencesIfAllowed()
 
@@ -1025,7 +1067,11 @@ public final class NieNieViewModel: ObservableObject {
 
         if session.isDestroyed {
             if endlessFlowEnabled {
-                resetWithComboCarry()
+                if activePlaylist != nil {
+                    advancePlaylistNext()
+                } else {
+                    resetWithComboCarry()
+                }
             } else {
                 resetCurrentSpecimen()
             }
@@ -1150,6 +1196,107 @@ public final class NieNieViewModel: ObservableObject {
         hasCommittedCurrentSession = false
         hasSeededUITestProgress = false
         hasSeededUITestSpectrum = false
+        playSelectionHapticIfAllowed()
+    }
+
+    // MARK: - Curated ASMR Playlists
+
+    public func startPlaylist(_ preset: ASMRPlaylistPreset) {
+        endlessFlowTaskBox.cancel()
+        isInteracting = false
+        audioEngine.stopContinuousFriction()
+
+        activePlaylist = preset
+        playlistCursorIndex = 0
+
+        if let eq = BinauralEQPreset(rawValue: preset.preferredEQRawValue) {
+            setEQPreset(eq)
+        }
+        setEndlessFlowEnabled(true)
+
+        let specimens = preset.resolvedSpecimens()
+        let chosenIndex: Int
+        let chosenSpecimen: ASMRSpecimen?
+        if let firstUnlockedIndex = specimens.firstIndex(where: { isSpecimenUnlocked($0) }) {
+            chosenIndex = firstUnlockedIndex
+            chosenSpecimen = specimens[firstUnlockedIndex]
+        } else if let first = specimens.first {
+            chosenIndex = 0
+            chosenSpecimen = first
+        } else {
+            chosenIndex = 0
+            chosenSpecimen = nil
+        }
+
+        playlistCursorIndex = chosenIndex
+
+        if let target = chosenSpecimen {
+            if isSpecimenUnlocked(target) {
+                selectedSpecimen = target
+                activeTool = target.primaryTool
+                session = TactileSessionState.fresh(
+                    for: target,
+                    tool: target.primaryTool,
+                    trialSecondsRemaining: nil
+                )
+                hasCommittedCurrentSession = false
+                hasSeededUITestProgress = false
+                hasSeededUITestSpectrum = false
+                persistPreferencesIfAllowed()
+            } else {
+                presentPaywall(for: target)
+                return
+            }
+        }
+
+        if activeSheet != nil {
+            dismissSheet()
+        }
+
+        playSelectionHapticIfAllowed()
+    }
+
+    public func advancePlaylistNext() {
+        guard let playlist = activePlaylist else { return }
+
+        let specimens = playlist.resolvedSpecimens()
+        let unlocked = specimens.filter { isSpecimenUnlocked($0) }
+        guard unlocked.isEmpty == false else { return }
+
+        let nextSpecimen: ASMRSpecimen
+        if let currentUnlockedIndex = unlocked.firstIndex(where: { $0.id == selectedSpecimen.id }) {
+            let nextUnlockedIndex = (currentUnlockedIndex + 1) % unlocked.count
+            nextSpecimen = unlocked[nextUnlockedIndex]
+        } else if let firstUnlocked = unlocked.first {
+            nextSpecimen = firstUnlocked
+        } else {
+            return
+        }
+
+        endlessFlowTaskBox.cancel()
+        isInteracting = false
+        audioEngine.stopContinuousFriction()
+
+        let carriedCombo = max(1, session.comboCount)
+        selectedSpecimen = nextSpecimen
+        activeTool = nextSpecimen.primaryTool
+        session = TactilePhysicsEngine.freshContinuationState(
+            for: nextSpecimen,
+            tool: nextSpecimen.primaryTool,
+            carryingCombo: carriedCombo
+        )
+        playlistCursorIndex = specimens.firstIndex(where: { $0.id == nextSpecimen.id }) ?? 0
+        hasCommittedCurrentSession = false
+        hasSeededUITestProgress = false
+        hasSeededUITestSpectrum = false
+
+        persistPreferencesIfAllowed()
+        playSelectionHapticIfAllowed()
+    }
+
+    public func stopPlaylist() {
+        activePlaylist = nil
+        playlistCursorIndex = 0
         playSelectionHapticIfAllowed()
     }
 
@@ -1567,6 +1714,14 @@ public final class NieNieViewModel: ObservableObject {
         if isSpecimenUnlocked(selectedSpecimen) == false {
             selectedSpecimen = NieNieCatalog.defaultSpecimen
             activeTool = selectedSpecimen.primaryTool
+            if let playlist = activePlaylist {
+                if let indexInPlaylist = playlist.specimenIDs.firstIndex(of: selectedSpecimen.id) {
+                    playlistCursorIndex = indexInPlaylist
+                } else {
+                    activePlaylist = nil
+                    playlistCursorIndex = 0
+                }
+            }
         }
         session = TactileSessionState.fresh(for: selectedSpecimen, tool: activeTool)
         hasCommittedCurrentSession = false
@@ -1692,7 +1847,11 @@ public final class NieNieViewModel: ObservableObject {
                   self.activeSheet == nil else {
                 return
             }
-            self.resetWithComboCarry()
+            if self.activePlaylist != nil {
+                self.advancePlaylistNext()
+            } else {
+                self.resetWithComboCarry()
+            }
             self.showToast(NieNieL10n.HUD.endlessAutoRefillToast(self.session.comboCount, self.language))
         }
         endlessFlowTaskBox.replace(with: task)

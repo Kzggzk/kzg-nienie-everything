@@ -426,64 +426,65 @@ private struct NieNieDailySpecimenWidgetView: View {
         }
     }
 
-    // MARK: Large Layout
+    // MARK: Large Layout (WidgetKit 2.0: Hero + 6-Family Mini-Pips + Telemetry + Featured Mix Bar)
 
     private func largeLayout(palette: NieNieWidgetPalette, isZH: Bool) -> some View {
         let specimen = entry.featuredSpecimen
         let familyTint = NieNieWidgetPalette.color(hex: specimen.family.accentHex)
         let notes = Array(specimen.asmrNotes(isChinese: isZH).prefix(3))
 
-        return VStack(alignment: .leading, spacing: 12.0) {
+        return VStack(alignment: .leading, spacing: 7.0) {
             // Masthead Bar
             HStack(spacing: 8.0) {
                 Text(isZH ? "捏捏万物 · 今日声学标本" : "NIENIE · DAILY SPECIMEN")
-                    .font(.system(size: 11.0, weight: .semibold, design: .monospaced))
-                    .tracking(1.0)
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .tracking(0.9)
                     .foregroundStyle(palette.accentGoldText)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
 
                 Spacer(minLength: 6.0)
 
                 Text(specimen.isFree ? (isZH ? "免费" : "FREE") : (isZH ? "尊享" : "VAULT"))
-                    .font(.system(size: 10.0, weight: .bold, design: .monospaced))
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                     .foregroundStyle(specimen.isFree ? palette.mintJade : palette.accentGoldText)
                     .padding(.horizontal, 7.0)
-                    .padding(.vertical, 3.0)
+                    .padding(.vertical, 2.5)
                     .background(
                         Capsule().fill((specimen.isFree ? palette.mintJade : palette.accentGold).opacity(palette.isDark ? 0.18 : 0.12))
                     )
             }
 
             // Hero Daily Specimen Card
-            VStack(alignment: .leading, spacing: 10.0) {
-                HStack(alignment: .center, spacing: 12.0) {
-                    NieNieWidgetSpecimenOrb(specimen: specimen, diameter: 56.0, palette: palette)
+            VStack(alignment: .leading, spacing: 6.5) {
+                HStack(alignment: .center, spacing: 10.0) {
+                    NieNieWidgetSpecimenOrb(specimen: specimen, diameter: 46.0, palette: palette)
 
-                    VStack(alignment: .leading, spacing: 4.0) {
-                        HStack(spacing: 5.0) {
+                    VStack(alignment: .leading, spacing: 3.0) {
+                        HStack(spacing: 4.0) {
                             Image(systemName: specimen.family.systemImage)
-                                .font(.system(size: 10.0, weight: .semibold))
+                                .font(.system(size: 9.5, weight: .semibold))
                             Text(specimen.family.title(isChinese: isZH))
-                                .font(.system(size: 11.0, weight: .semibold))
+                                .font(.system(size: 10.5, weight: .semibold))
                                 .lineLimit(1)
                         }
                         .foregroundStyle(familyTint)
 
                         Text(specimen.name(isChinese: isZH))
-                            .font(.system(size: 21.0, weight: .semibold, design: .serif))
+                            .font(.system(size: 18.5, weight: .semibold, design: .serif))
                             .foregroundStyle(palette.inkPrimary)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.75)
+                            .minimumScaleFactor(0.76)
 
-                        HStack(spacing: 5.0) {
+                        HStack(spacing: 4.0) {
                             Image(systemName: specimen.primaryTool.systemImage)
-                                .font(.system(size: 10.5, weight: .semibold))
+                                .font(.system(size: 9.5, weight: .semibold))
                             Text(specimen.primaryTool.title(isChinese: isZH))
-                                .font(.system(size: 11.5, weight: .medium))
+                                .font(.system(size: 10.5, weight: .medium))
                                 .lineLimit(1)
                             Text("·")
                             Text(specimen.acousticProfile.dominantFrequencyBandLabel)
-                                .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                                .font(.system(size: 10.0, weight: .medium, design: .monospaced))
                                 .lineLimit(1)
                         }
                         .foregroundStyle(palette.inkMuted)
@@ -491,34 +492,38 @@ private struct NieNieDailySpecimenWidgetView: View {
                 }
 
                 Text(specimen.subtitle(isChinese: isZH))
-                    .font(.system(size: 12.5, weight: .regular))
+                    .font(.system(size: 11.5, weight: .regular))
                     .foregroundStyle(palette.inkSecondary)
-                    .lineLimit(2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
 
                 // 3 ASMR Notes Pills
-                HStack(spacing: 6.0) {
+                HStack(spacing: 5.0) {
                     ForEach(notes, id: \.self) { note in
                         Text(note)
-                            .font(.system(size: 11.0, weight: .medium))
+                            .font(.system(size: 10.0, weight: .medium))
                             .foregroundStyle(palette.inkPrimary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.80)
-                            .padding(.horizontal, 9.0)
-                            .padding(.vertical, 4.5)
+                            .padding(.horizontal, 8.0)
+                            .padding(.vertical, 3.5)
                             .background(Capsule().fill(palette.elevated))
-                            .overlay(Capsule().strokeBorder(palette.goldHairline, lineWidth: 0.7))
+                            .overlay(Capsule().strokeBorder(palette.goldHairline, lineWidth: 0.65))
                     }
                 }
             }
-            .padding(12.0)
-            .background(RoundedRectangle(cornerRadius: 16.0, style: .continuous).fill(palette.card))
+            .padding(9.5)
+            .background(RoundedRectangle(cornerRadius: 14.0, style: .continuous).fill(palette.card))
             .overlay(
-                RoundedRectangle(cornerRadius: 16.0, style: .continuous)
-                    .strokeBorder(palette.goldHairline, lineWidth: 0.9)
+                RoundedRectangle(cornerRadius: 14.0, style: .continuous)
+                    .strokeBorder(palette.goldHairline, lineWidth: 0.85)
             )
 
+            // 6-Family Tactile Collection Mini-Pips Bar
+            sixFamilyMiniPipsBar(palette: palette, isZH: isZH)
+
             // 3-Column Studio Telemetry Strip
-            HStack(spacing: 8.0) {
+            HStack(spacing: 7.0) {
                 largeStatTile(
                     label: isZH ? "累计解压" : "CRUSHES",
                     value: "\(entry.snapshot.totalCrushes)",
@@ -539,11 +544,9 @@ private struct NieNieDailySpecimenWidgetView: View {
                 )
             }
 
-            Spacer(minLength: 0.0)
-
-            // Bottom Action Bar: Vault Deep Link + Direct Play Deep Link
-            HStack(spacing: 10.0) {
-                vaultProgressCard(palette: palette, isZH: isZH, compact: false)
+            // Vault Progress + Direct Play Action Bar
+            HStack(spacing: 8.0) {
+                vaultProgressCard(palette: palette, isZH: isZH, compact: true)
 
                 if let playURL = entry.featuredSpecimenURL {
                     Link(destination: playURL) {
@@ -553,10 +556,119 @@ private struct NieNieDailySpecimenWidgetView: View {
                     playButtonLabel(palette: palette, isZH: isZH)
                 }
             }
+
+            Spacer(minLength: 0.0)
+
+            // Featured Daily ASMR Playlist Quick-Launch Bar
+            featuredPlaylistLaunchBar(palette: palette, isZH: isZH)
         }
     }
 
     // MARK: Helper Subviews
+
+    private func sixFamilyMiniPipsBar(palette: NieNieWidgetPalette, isZH: Bool) -> some View {
+        HStack(spacing: 4.0) {
+            ForEach(SpecimenFamily.allCases) { itemFamily in
+                let dotColor = NieNieWidgetPalette.color(hex: itemFamily.accentHex)
+                let familyCount = NieNieCatalog.specimens(in: itemFamily).count
+
+                VStack(spacing: 2.0) {
+                    HStack(spacing: 3.0) {
+                        Circle()
+                            .fill(dotColor)
+                            .frame(width: 6.0, height: 6.0)
+                        Text("\(familyCount)")
+                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.inkPrimary)
+                            .lineLimit(1)
+                    }
+
+                    Text(itemFamily.shortTitle(isChinese: isZH))
+                        .font(.system(size: 8.5, weight: .semibold))
+                        .foregroundStyle(palette.inkSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.68)
+                }
+                .padding(.vertical, 4.5)
+                .padding(.horizontal, 2.0)
+                .frame(maxWidth: .infinity)
+                .background(
+                    RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                        .fill(palette.card)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                        .strokeBorder(dotColor.opacity(palette.isDark ? 0.34 : 0.28), lineWidth: 0.7)
+                )
+            }
+        }
+    }
+
+    private func featuredPlaylistLaunchBar(palette: NieNieWidgetPalette, isZH: Bool) -> some View {
+        let featured = NieNieCatalog.dailyFeaturedPlaylist(on: entry.date)
+        let playlistTint = NieNieWidgetPalette.color(hex: featured.accentHex)
+
+        return Link(destination: featured.deepLinkURL) {
+            HStack(spacing: 7.0) {
+                Image(systemName: featured.symbolName)
+                    .font(.system(size: 10.5, weight: .bold))
+                    .foregroundStyle(playlistTint)
+                    .frame(width: 22.0, height: 22.0)
+                    .background(
+                        Circle().fill(playlistTint.opacity(palette.isDark ? 0.20 : 0.14))
+                    )
+
+                Text(isZH ? "专场" : "MIX")
+                    .font(.system(size: 9.0, weight: .bold, design: .monospaced))
+                    .foregroundStyle(playlistTint)
+                    .lineLimit(1)
+
+                Text(featured.title(isChinese: isZH))
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(palette.inkPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.80)
+
+                Spacer(minLength: 4.0)
+
+                Text("\(featured.specimenIDs.count)")
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(palette.inkMuted)
+                    .lineLimit(1)
+
+                Text("▶")
+                    .font(.system(size: 9.5, weight: .bold))
+                    .foregroundStyle(NieNieWidgetPalette.color(hex: 0x0E0D10))
+                    .padding(.horizontal, 7.0)
+                    .padding(.vertical, 3.0)
+                    .background(Capsule().fill(playlistTint))
+            }
+            .padding(.horizontal, 9.0)
+            .padding(.vertical, 5.5)
+            .frame(maxWidth: .infinity)
+            .background {
+                Capsule()
+                    .fill(palette.card)
+                    .overlay {
+                        LinearGradient(
+                            colors: [
+                                playlistTint.opacity(palette.isDark ? 0.14 : 0.09),
+                                Color.clear
+                            ],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .clipShape(Capsule())
+                    }
+            }
+            .overlay {
+                Capsule()
+                    .strokeBorder(playlistTint.opacity(palette.isDark ? 0.56 : 0.45), lineWidth: 0.85)
+            }
+        }
+    }
 
     private func compactMetricTile(
         label: String,
@@ -594,25 +706,26 @@ private struct NieNieDailySpecimenWidgetView: View {
         accent: Color,
         palette: NieNieWidgetPalette
     ) -> some View {
-        VStack(alignment: .leading, spacing: 3.0) {
+        VStack(alignment: .leading, spacing: 2.0) {
             Text(label)
-                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                .font(.system(size: 9.0, weight: .semibold, design: .monospaced))
                 .foregroundStyle(palette.inkMuted)
                 .lineLimit(1)
+                .minimumScaleFactor(0.78)
 
             Text(value)
-                .font(.system(size: 17.0, weight: .bold, design: .monospaced))
+                .font(.system(size: 15.0, weight: .bold, design: .monospaced))
                 .monospacedDigit()
                 .foregroundStyle(accent)
                 .lineLimit(1)
                 .minimumScaleFactor(0.80)
         }
-        .padding(.horizontal, 10.0)
-        .padding(.vertical, 8.0)
+        .padding(.horizontal, 9.0)
+        .padding(.vertical, 5.5)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12.0, style: .continuous).fill(palette.card))
+        .background(RoundedRectangle(cornerRadius: 11.0, style: .continuous).fill(palette.card))
         .overlay(
-            RoundedRectangle(cornerRadius: 12.0, style: .continuous)
+            RoundedRectangle(cornerRadius: 11.0, style: .continuous)
                 .strokeBorder(palette.hairline, lineWidth: 0.75)
         )
     }
@@ -663,11 +776,11 @@ private struct NieNieDailySpecimenWidgetView: View {
             }
         }
         .padding(.horizontal, compact ? 8.0 : 10.0)
-        .padding(.vertical, compact ? 7.0 : 8.0)
+        .padding(.vertical, compact ? 6.5 : 8.0)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12.0, style: .continuous).fill(palette.card))
+        .background(RoundedRectangle(cornerRadius: 11.0, style: .continuous).fill(palette.card))
         .overlay(
-            RoundedRectangle(cornerRadius: 12.0, style: .continuous)
+            RoundedRectangle(cornerRadius: 11.0, style: .continuous)
                 .strokeBorder(palette.goldHairline, lineWidth: 0.75)
         )
 
@@ -681,17 +794,18 @@ private struct NieNieDailySpecimenWidgetView: View {
     }
 
     private func playButtonLabel(palette: NieNieWidgetPalette, isZH: Bool) -> some View {
-        VStack(spacing: 3.0) {
+        HStack(spacing: 5.0) {
             Image(systemName: "play.fill")
-                .font(.system(size: 13.0, weight: .bold))
+                .font(.system(size: 11.5, weight: .bold))
             Text(isZH ? "开始捏" : "Crush")
                 .font(.system(size: 11.5, weight: .semibold))
                 .lineLimit(1)
+                .minimumScaleFactor(0.85)
         }
         .foregroundStyle(palette.accentGoldInk)
-        .padding(.horizontal, 14.0)
+        .padding(.horizontal, 13.0)
         .padding(.vertical, 10.0)
-        .background(RoundedRectangle(cornerRadius: 12.0, style: .continuous).fill(palette.accentGold))
+        .background(RoundedRectangle(cornerRadius: 11.0, style: .continuous).fill(palette.accentGold))
     }
 }
 

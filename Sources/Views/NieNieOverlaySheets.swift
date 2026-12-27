@@ -220,6 +220,8 @@ public struct SpecimenVaultSheet: View {
                         language: language
                     )
 
+                    VaultPlaylistsStrip(viewModel: viewModel)
+
                     if filteredSpecimens.isEmpty {
                         NieNieStudioCard(cornerRadius: 16, padding: 20) {
                             VStack(spacing: 10) {
@@ -471,6 +473,155 @@ private struct VaultFilterChipStrip: View {
         }
         .buttonStyle(NieNieGoldPillButtonStyle())
         .accessibilityIdentifier(identifier)
+    }
+}
+
+private struct VaultPlaylistsStrip: View {
+    @ObservedObject var viewModel: NieNieViewModel
+    @Environment(\.nieniePalette) private var palette
+    @Environment(\.nienieLanguage) private var language
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "sparkles.rectangle.stack.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(palette.accentGoldText)
+                Text(NieNieL10n.Playlist.sectionTitle(language))
+                    .font(NieNieTypography.microLabel)
+                    .foregroundStyle(palette.inkSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Spacer(minLength: 4)
+                if let active = viewModel.activePlaylist {
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(Color(nienieHex: active.accentHex))
+                            .frame(width: 6, height: 6)
+                        Text(NieNieL10n.Playlist.activeBadge(language))
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(palette.accentGoldText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                    }
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(palette.surfaceElevated))
+                }
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(ASMRPlaylistPreset.allCases) { preset in
+                        let isActive = viewModel.activePlaylist == preset
+                        let accent = Color(nienieHex: preset.accentHex)
+
+                        Button {
+                            viewModel.startPlaylist(preset)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 7) {
+                                HStack(spacing: 6) {
+                                    Image(systemName: preset.symbolName)
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(accent)
+                                        .frame(width: 26, height: 26)
+                                        .background(
+                                            Circle().fill(accent.opacity(palette.isDark ? 0.22 : 0.16))
+                                        )
+
+                                    Spacer(minLength: 4)
+
+                                    if isActive {
+                                        HStack(spacing: 3) {
+                                            Image(systemName: "waveform")
+                                                .font(.system(size: 9, weight: .bold))
+                                            Text(NieNieL10n.Playlist.activeBadge(language))
+                                                .font(.system(size: 9.5, weight: .semibold))
+                                                .lineLimit(1)
+                                                .minimumScaleFactor(0.85)
+                                        }
+                                        .foregroundStyle(Color(nienieHex: 0x0E0D10))
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 3)
+                                        .background(Capsule().fill(accent))
+                                    } else {
+                                        Image(systemName: "play.circle.fill")
+                                            .font(.system(size: 16, weight: .semibold))
+                                            .foregroundStyle(accent.opacity(0.86))
+                                    }
+                                }
+
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(preset.title(language))
+                                        .font(NieNieTypography.bodyMedium)
+                                        .fontWeight(.semibold)
+                                        .foregroundStyle(palette.inkPrimary)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.85)
+
+                                    Text(preset.subtitle(language))
+                                        .font(NieNieTypography.microLabel)
+                                        .foregroundStyle(palette.inkSecondary)
+                                        .lineLimit(2)
+                                        .minimumScaleFactor(0.85)
+                                        .multilineTextAlignment(.leading)
+                                }
+
+                                HStack(spacing: 6) {
+                                    Text(NieNieL10n.Playlist.tracksCount(preset.specimenIDs.count, language))
+                                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                        .foregroundStyle(palette.inkPrimary)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.85)
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 3)
+                                        .background(Capsule().fill(palette.surfaceElevated))
+                                        .overlay(
+                                            Capsule().strokeBorder(accent.opacity(0.36), lineWidth: 0.7)
+                                        )
+
+                                    Spacer(minLength: 0)
+                                }
+                            }
+                            .padding(11)
+                            .frame(width: 186)
+                            .frame(minHeight: 112, alignment: .topLeading)
+                            .background {
+                                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                    .fill(palette.card)
+                                    .overlay {
+                                        LinearGradient(
+                                            colors: [
+                                                accent.opacity(
+                                                    isActive
+                                                        ? (palette.isDark ? 0.24 : 0.16)
+                                                        : (palette.isDark ? 0.12 : 0.08)
+                                                ),
+                                                Color.clear
+                                            ],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
+                                        )
+                                        .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                                    }
+                            }
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                    .strokeBorder(
+                                        accent.opacity(isActive ? 0.92 : 0.45),
+                                        lineWidth: isActive ? 1.4 : 0.95
+                                    )
+                            }
+                        }
+                        .buttonStyle(NieNieGoldPillButtonStyle())
+                        .accessibilityIdentifier("vault.playlist.\(preset.rawValue)")
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("vault.playlists.strip")
     }
 }
 
@@ -1557,7 +1708,7 @@ private struct SettingsLinksAndDataCard: View {
                             .font(NieNieTypography.bodyMedium)
                             .foregroundStyle(palette.inkPrimary)
                         Spacer()
-                        Text("v\(viewModel.changelog.first?.version ?? "1.92")")
+                        Text("v\(viewModel.changelog.first?.version ?? "2.92")")
                             .nienieMeterReadout(size: .secondary, color: palette.inkMuted)
                         Image(systemName: "chevron.right")
                             .font(.system(size: 12, weight: .semibold))
@@ -1812,6 +1963,12 @@ public struct ExportCardSheet: View {
         NieNieCatalog.resolvedSpecimen(id: record.specimenID)
     }
 
+    private var currentStereoBalance: Double {
+        let activePan = viewModel.spectrum.activePan
+        let rawPan = abs(activePan) > 0.001 ? activePan : viewModel.session.lastFingerX
+        return rawPan.isFinite ? min(1.0, max(-1.0, rawPan)) : 0.0
+    }
+
     public var body: some View {
         NieNieSheetScaffold(
             title: NieNieL10n.Export.title(language),
@@ -1887,7 +2044,8 @@ public struct ExportCardSheet: View {
                         item: NieNieCardRenderer.renderSingleSessionMarkdown(
                             record: record,
                             specimen: specimen,
-                            language: viewModel.language
+                            language: viewModel.language,
+                            eqPreset: viewModel.eqPreset
                         )
                     ) {
                         HStack(spacing: 7) {
@@ -1925,6 +2083,9 @@ public struct ExportCardSheet: View {
         .onChange(of: viewModel.latestRecord?.id) { _, _ in
             refreshRenderedCard()
         }
+        .onChange(of: viewModel.eqPreset) { _, _ in
+            refreshRenderedCard()
+        }
     }
 
     private func cardThemeButton(title: String, dark: Bool) -> some View {
@@ -1947,17 +2108,22 @@ public struct ExportCardSheet: View {
     private func refreshRenderedCard() {
         let currentRecord = record
         let currentSpecimen = specimen
+        let balance = currentStereoBalance
         renderedPNGData = NieNieCardRenderer.renderSessionCardPNG(
             record: currentRecord,
             specimen: currentSpecimen,
             language: viewModel.language,
-            isDarkTheme: cardIsDark
+            isDarkTheme: cardIsDark,
+            eqPreset: viewModel.eqPreset,
+            stereoBalance: balance
         )
         previewImage = NieNieCardRenderer.renderSessionCardImage(
             record: currentRecord,
             specimen: currentSpecimen,
             language: viewModel.language,
-            isDarkTheme: cardIsDark
+            isDarkTheme: cardIsDark,
+            eqPreset: viewModel.eqPreset,
+            stereoBalance: balance
         )
     }
 }

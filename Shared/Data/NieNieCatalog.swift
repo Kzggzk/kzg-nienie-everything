@@ -1,5 +1,152 @@
 import Foundation
 
+// MARK: - Curated Multi-Specimen ASMR Playlists (Shared across App & WidgetKit)
+
+public enum ASMRPlaylistPreset: String, CaseIterable, Identifiable, Codable, Hashable, Sendable {
+    case frostChill
+    case sweetHoney
+    case deepSleep
+    case bladeMaster
+
+    public var id: String { rawValue }
+
+    public var specimenIDs: [String] {
+        switch self {
+        case .frostChill:
+            return [
+                "frozen_grape",
+                "crystal_ice_cube",
+                "candied_hawthorn",
+                "frozen_strawberry",
+                "arctic_icicle_prism"
+            ]
+        case .sweetHoney:
+            return [
+                "raw_honeycomb",
+                "creme_brulee_crust",
+                "matcha_choco_shell",
+                "kohakutou_crystal",
+                "caramel_macaron"
+            ]
+        case .deepSleep:
+            return [
+                "velvet_pressed_powder",
+                "kinetic_sand_brick",
+                "autumn_maple_leaf",
+                "gym_chalk_block",
+                "floral_dry_foam"
+            ]
+        case .bladeMaster:
+            return [
+                "raw_honeycomb",
+                "kinetic_sand_brick",
+                "lavender_artisan_soap",
+                "chilled_cucumber",
+                "molten_wax_seal"
+            ]
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .frostChill: return "snowflake"
+        case .sweetHoney: return "hexagon.fill"
+        case .deepSleep: return "moon.stars.fill"
+        case .bladeMaster: return "scissors"
+        }
+    }
+
+    public var accentHex: UInt32 {
+        switch self {
+        case .frostChill: return 0x5DD6E8
+        case .sweetHoney: return 0xF2B249
+        case .deepSleep: return 0x9B86D6
+        case .bladeMaster: return 0x6EE0A8
+        }
+    }
+
+    public var preferredEQRawValue: String {
+        switch self {
+        case .frostChill: return "subZeroCrisp"
+        case .sweetHoney: return "standardMacro"
+        case .deepSleep: return "deepRelaxBass"
+        case .bladeMaster: return "ultraCloseWhisper"
+        }
+    }
+
+    public var deepLinkURL: URL {
+        URL(string: "nienie://playlist/\(rawValue)") ?? URL(fileURLWithPath: "/")
+    }
+
+    public var titleZH: String {
+        switch self {
+        case .frostChill: return "极寒冰感连捏"
+        case .sweetHoney: return "糖壳蜜语"
+        case .deepSleep: return "低频助眠专场"
+        case .bladeMaster: return "刀法切皂专场"
+        }
+    }
+
+    public var titleEN: String {
+        switch self {
+        case .frostChill: return "Sub-Zero Frost"
+        case .sweetHoney: return "Honey & Sugar"
+        case .deepSleep: return "Deep Sleep Mix"
+        case .bladeMaster: return "Blade & Carve"
+        }
+    }
+
+    public var subtitleZH: String {
+        switch self {
+        case .frostChill: return "冰葡萄·冰块·糖葫芦冷脆序曲"
+        case .sweetHoney: return "拉丝蜂巢·焦糖脆壳·琥珀糖"
+        case .deepSleep: return "粉饼沙砖·落叶干花泥低频助眠"
+        case .bladeMaster: return "大马士革切片·雕花香皂卷屑"
+        }
+    }
+
+    public var subtitleEN: String {
+        switch self {
+        case .frostChill: return "Frosted grape, glacier ice & crisp chill"
+        case .sweetHoney: return "Golden honeycomb, brûlée & crystal sugar"
+        case .deepSleep: return "Powder, sand brick, autumn leaf & chalk"
+        case .bladeMaster: return "Damascus slicing, soap ribbons & wax"
+        }
+    }
+
+    public func title(isChinese: Bool) -> String {
+        isChinese ? titleZH : titleEN
+    }
+
+    public func subtitle(isChinese: Bool) -> String {
+        isChinese ? subtitleZH : subtitleEN
+    }
+
+    public func title(_ language: NieNieLanguage) -> String {
+        title(isChinese: Self.resolvesToChinese(language))
+    }
+
+    public func subtitle(_ language: NieNieLanguage) -> String {
+        subtitle(isChinese: Self.resolvesToChinese(language))
+    }
+
+    public func resolvedSpecimens() -> [ASMRSpecimen] {
+        specimenIDs.compactMap { NieNieCatalog.specimen(id: $0) }
+    }
+
+    private static func resolvesToChinese(_ language: NieNieLanguage) -> Bool {
+        switch language {
+        case .zhHans:
+            return true
+        case .en:
+            return false
+        case .system:
+            let preferred = Locale.preferredLanguages.first?.lowercased() ?? "en"
+            return preferred.hasPrefix("zh")
+        }
+    }
+}
+
 // MARK: - NieNie Everything 34-Specimen Tactile ASMR Catalog
 
 public enum NieNieCatalog: Sendable {
@@ -1178,6 +1325,53 @@ public enum NieNieCatalog: Sendable {
         return specimens[normalizedIndex]
     }
 
+    // MARK: - Curated ASMR Playlist Lookups
+
+    public static func playlist(for rawValue: String) -> ASMRPlaylistPreset? {
+        let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.isEmpty == false else {
+            return nil
+        }
+        if let exact = ASMRPlaylistPreset(rawValue: trimmed) {
+            return exact
+        }
+        let lowered = trimmed.lowercased()
+        return ASMRPlaylistPreset.allCases.first { $0.rawValue.lowercased() == lowered }
+    }
+
+    /// Deterministic UTC calendar-day rotation cycling smoothly across all 4 curated ASMR playlists.
+    public static func dailyFeaturedPlaylist(on date: Date = Date()) -> ASMRPlaylistPreset {
+        let all = ASMRPlaylistPreset.allCases
+        guard all.isEmpty == false else {
+            return .frostChill
+        }
+        var calendar = Calendar(identifier: .gregorian)
+        if let utc = TimeZone(secondsFromGMT: 0) {
+            calendar.timeZone = utc
+        }
+        var epochComponents = DateComponents()
+        epochComponents.year = 2020
+        epochComponents.month = 1
+        epochComponents.day = 1
+        epochComponents.hour = 0
+        epochComponents.minute = 0
+        epochComponents.second = 0
+
+        let safeDate = date.timeIntervalSince1970.isFinite ? date : Date()
+        let dayIndex: Int
+        if let epoch = calendar.date(from: epochComponents) {
+            let startOfEpoch = calendar.startOfDay(for: epoch)
+            let startOfDate = calendar.startOfDay(for: safeDate)
+            dayIndex = calendar.dateComponents([.day], from: startOfEpoch, to: startOfDate).day ?? 0
+        } else {
+            dayIndex = Int(floor(safeDate.timeIntervalSince1970 / 86_400.0))
+        }
+
+        let count = all.count
+        let normalizedIndex = ((dayIndex % count) + count) % count
+        return all[normalizedIndex]
+    }
+
     // MARK: - Entitlement Queries
 
     public static func isSpecimenUnlocked(
@@ -1212,6 +1406,54 @@ public enum NieNieCatalog: Sendable {
 
     public static func defaultChangelog() -> [NieNieChangelogEntry] {
         [
+            NieNieChangelogEntry(
+                version: "2.92",
+                releaseDateISO: "2026-12-27",
+                headlineZH: "四大精选 ASMR 连捏专场 · 声学海报 2.0 与桌面小组件 2.0（192 轮旗舰）",
+                headlineEN: "4 Curated ASMR Mixes, Monograph 2.0 Stereo Poster & WidgetKit 2.0 (192-Round Flagship)",
+                highlightsZH: [
+                    "推出 4 大策划级连捏专场（极寒冰感连捏 / 糖壳蜜语 / 低频助眠专场 / 刀法切皂专场），自动匹配专属双耳 EQ 曲线并联动连捏续杯循环切换已解锁标本，同时支持 nienie://playlist/<id> 深度直达",
+                    "升级「声学纪要 2.0」1080×1350 棚拍级分享海报，新增左右耳 L/R 实时声场定位仪与当前 EQ 曲线徽章，同步输出至 Markdown 声学笔记",
+                    "升级桌面小组件 2.0：大号组件新增六大材质家族彩色进度点阵与每日精选专场一键直达栏，离线纯本地极速渲染"
+                ],
+                highlightsEN: [
+                    "Launched 4 curated multi-specimen ASMR playlists (Sub-Zero Frost, Honey & Sugar, Deep Sleep Mix, Blade & Carve) with auto-paired Binaural EQ, Endless Flow auto-chaining across unlocked items, and nienie://playlist/<id> deep links",
+                    "Upgraded Acoustic Monograph 2.0 (1080×1350 studio poster) with a calibrated L/R stereo balance meter and active Binaural EQ badge mirrored into Markdown session notes",
+                    "Upgraded WidgetKit 2.0 Large widget with 6-family tactile collection pips and a daily featured ASMR playlist quick-launch bar powered strictly by offline Shared models"
+                ]
+            ),
+            NieNieChangelogEntry(
+                version: "2.60",
+                releaseDateISO: "2026-12-27",
+                headlineZH: "晶透硼硅解压罐 · 一体黑胡桃压滚与高反差影棚岩板",
+                headlineEN: "Borosilicate Crumb Jar, Unified Walnut Roller Rig & High-Contrast Studio Plinths",
+                highlightsZH: [
+                    "根据 v1.92 实机 32 张截图审计，将后景解压碎屑罐重制为晶透硼硅玻璃材质并配以拉丝古铜旋盖，清晰呈现层层叠叠的翡翠、冰晶与蜂巢碎屑色带",
+                    "重构黑胡桃压滚为单一刚体父节点总成，彻底消除滚压倾角下两端铜环与滚筒错位，动作精准贴合标本表面",
+                    "加深暗夜黑曜岩板至深邃炭黑质感并温润京都桧木色调，让高透冰块、冻青提与干花泥的轮廓光与材质质感更加立体"
+                ],
+                highlightsEN: [
+                    "Acted on the 32-screenshot v1.92 Simulator audit: rebuilt the rear Satisfaction Jar in true transparent borosilicate glass with a brushed brass lid so layered jewel-toned crushed strata visibly shine through",
+                    "Refactored the Walnut Roller into a unified single-parent coaxial assembly so brass collars, handles, and barrel tilt and roll as one rigid artisan tool with zero separation",
+                    "Deepened Midnight Slate to rich dark charcoal obsidian and warmed Kyoto Hinoki honey-cedar tones to maximize studio figure-ground contrast across translucent ice, emerald grapes, and Oasis foam"
+                ]
+            ),
+            NieNieChangelogEntry(
+                version: "2.28",
+                releaseDateISO: "2026-12-27",
+                headlineZH: "连捏续杯排版精修 · 悬浮专场操控与 250+ 并发压力测试",
+                headlineEN: "Endless Flow Typography Polish, Floating Mix Controls & 250+ Concurrency Stress Suite",
+                highlightsZH: [
+                    "根除设置项与 iPad 声学侧栏中连捏续杯文字与系统无限图标重叠显示的重复符号问题，全端视觉细节零瑕疵",
+                    "在标本库顶部新增横滑专场卡片带、在主舞台与 iPad 侧栏内嵌悬浮专场「下一件 / 结束专场」快捷控条，单手切换一触即达",
+                    "引入 500 步全工具随机物理红队模糊测试与 16 路 Swift 6 并发声学压测，确保零 NaN、零崩溃与全工程零编译警告"
+                ],
+                highlightsEN: [
+                    "Eliminated the duplicate Unicode infinity glyph next to SF Symbol infinity on Endless Combo Flow controls across both iPhone Settings and iPad Soundboard",
+                    "Added a horizontal Curated Mixes shelf in Specimen Vault, compact floating active-mix Next/Stop controls on stage, and a 2×2 iPad Soundboard quick-launch grid",
+                    "Hardened reliability with a 500-tick randomized multi-tool physics fuzz harness and 16-way Swift 6 concurrent binaural DSP stress tests at 0 compiler warnings"
+                ]
+            ),
             NieNieChangelogEntry(
                 version: "1.92",
                 releaseDateISO: "2026-12-27",

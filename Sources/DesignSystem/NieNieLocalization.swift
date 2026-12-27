@@ -319,14 +319,14 @@ public enum NieNieL10n: Sendable {
         }
 
         public static func endlessShort(_ lang: NieNieLanguage) -> String {
-            t("∞ 连捏续杯", "∞ Endless Flow", lang)
+            t("连捏续杯", "Endless Flow", lang)
         }
 
         public static func endlessAutoRefillToast(_ combo: Int, _ lang: NieNieLanguage) -> String {
             let safeCombo = max(0, combo)
             return lang.isChinese
-                ? "∞ 自动续杯 · ×\(safeCombo) 连击延续"
-                : "∞ Auto-Refill · ×\(safeCombo) Combo Kept"
+                ? "自动续杯 · ×\(safeCombo) 连击延续"
+                : "Auto-Refill · ×\(safeCombo) Combo Kept"
         }
     }
 
@@ -555,7 +555,7 @@ public enum NieNieL10n: Sendable {
         public static func hapticsDetail(_ lang: NieNieLanguage) -> String { t("纯系统触觉引擎，低电量模式自动礼让", "Pure UIKit haptics · yields in Low Power Mode", lang) }
         public static func slowMoToggle(_ lang: NieNieLanguage) -> String { t("碎裂瞬间慢动作", "Shatter Slow-Mo", lang) }
         public static func slowMoDetail(_ lang: NieNieLanguage) -> String { t("击穿瞬间放慢晶体飞溅轨迹", "Brief cinematic slow-motion on shatter", lang) }
-        public static func endlessFlowToggle(_ lang: NieNieLanguage) -> String { t("∞ 连捏续杯模式", "Endless Combo Flow", lang) }
+        public static func endlessFlowToggle(_ lang: NieNieLanguage) -> String { t("连捏续杯模式", "Endless Combo Flow", lang) }
         public static func endlessFlowDetail(_ lang: NieNieLanguage) -> String {
             t("碎裂后自动续杯全新标本，连击数无缝延续", "Auto-refills a fresh specimen after shatter, keeping your combo alive", lang)
         }
@@ -662,6 +662,51 @@ public enum NieNieL10n: Sendable {
         }
         public static func footerCredit(_ lang: NieNieLanguage) -> String {
             t("捏捏万物 · 3D 双耳声学棚", "NieNie Everything · 3D Binaural ASMR Studio", lang)
+        }
+    }
+
+    // MARK: Playlist (Curated Multi-Specimen ASMR Mixes)
+
+    public enum Playlist: Sendable {
+        public static func sectionTitle(_ lang: NieNieLanguage) -> String {
+            t("精选 ASMR 连捏专场", "Curated ASMR Mixes", lang)
+        }
+
+        public static func activeBadge(_ lang: NieNieLanguage) -> String {
+            t("专场连播", "Mix Active", lang)
+        }
+
+        public static func nextTrack(_ lang: NieNieLanguage) -> String {
+            t("下一件", "Next", lang)
+        }
+
+        public static func stopMix(_ lang: NieNieLanguage) -> String {
+            t("结束专场", "Stop Mix", lang)
+        }
+
+        public static func tracksCount(_ count: Int, _ lang: NieNieLanguage) -> String {
+            let safeCount = max(0, count)
+            return lang.isChinese ? "\(safeCount) 件素材" : "\(safeCount) specimens"
+        }
+    }
+
+    // MARK: Monograph (Acoustic Monograph 2.0 Stereo & EQ Telemetry)
+
+    public enum Monograph: Sendable {
+        public static func binauralBalance(_ lang: NieNieLanguage) -> String {
+            t("双耳声场定位", "Binaural Field", lang)
+        }
+
+        public static func eqProfileLabel(_ lang: NieNieLanguage) -> String {
+            t("EQ 声学曲线", "EQ Profile", lang)
+        }
+
+        public static func leftChannel(_ lang: NieNieLanguage) -> String {
+            t("左耳 L", "L", lang)
+        }
+
+        public static func rightChannel(_ lang: NieNieLanguage) -> String {
+            t("右耳 R", "R", lang)
         }
     }
 

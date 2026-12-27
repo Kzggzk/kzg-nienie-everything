@@ -652,14 +652,14 @@ public enum ProceduralASMRTextures {
         case .midnightSlate:
             return generateMidnightSlate(size: size)
         case .kyotoHinoki:
-            // Grounded warm Japanese cypress longitudinal timber planks (#7B5432 .. #9A7048), ZERO lemon-yellow glare
+            // Rich warm honey-cedar Japanese cypress planks (#9A6E44 .. #B4895A, roughness 0.56..0.68) — never clips white
             return generateWood(
                 size: size,
                 seed: 207,
-                heartRGB: (0.482, 0.329, 0.196),
-                springRGB: (0.604, 0.439, 0.282),
-                poreRGB: (0.322, 0.208, 0.110),
-                roughRange: (0.52, 0.66),
+                heartRGB: (0.604, 0.431, 0.267),
+                springRGB: (0.706, 0.537, 0.353),
+                poreRGB: (0.431, 0.282, 0.149),
+                roughRange: (0.56, 0.68),
                 metalness: 0.01,
                 normalStrength: 0.38,
                 normalIntensity: 0.17,
@@ -712,15 +712,17 @@ public enum ProceduralASMRTextures {
     private static func generateMidnightSlate(size: Int) -> ASMRPBRTextureSet {
         let count = size * size
         var diffuse = [UInt8](repeating: 255, count: count * 4)
-        var roughness = [UInt8](repeating: 178, count: count)
+        var roughness = [UInt8](repeating: 194, count: count)
         var height = [Float](repeating: 0.5, count: count)
 
         let invSize = 1.0 / Float(size)
         let seed: UInt32 = 401
-        // Deep honed charcoal slate (#121418 to #1C1E23) with fine dark mineral micro-grain
-        let deepRGB: (Float, Float, Float) = (0.071, 0.078, 0.094)
-        let midRGB: (Float, Float, Float) = (0.110, 0.118, 0.137)
-        let micaRGB: (Float, Float, Float) = (0.165, 0.176, 0.204)
+        // Rich dark charcoal obsidian slate (#1A1D24 to #252A34) with matte honed roughness (0.68...0.82)
+        // so emerald grapes, glacier crystal ice, and mint Oasis foam pop without silver-grey glare.
+        let cleftRGB: (Float, Float, Float) = (0.078, 0.090, 0.114)
+        let deepRGB: (Float, Float, Float) = (0.102, 0.114, 0.141)
+        let midRGB: (Float, Float, Float) = (0.145, 0.165, 0.204)
+        let micaRGB: (Float, Float, Float) = (0.180, 0.204, 0.251)
 
         for y in 0..<size {
             let v = Float(y) * invSize
@@ -732,19 +734,25 @@ public enum ProceduralASMRTextures {
                 let micro = tileableValueNoise(u: u, v: v, periodX: 56, periodY: 56, seed: seed &+ 37)
                 let grain = tileableValueNoise(u: u, v: v, periodX: 112, periodY: 112, seed: seed &+ 61)
 
-                let ledge = smoothstep(0.30, 0.70, strata * 0.62 + cleft * 0.38)
-                let mixVal = clampUnitFloat(ledge * 0.64 + micro * 0.22 + grain * 0.14)
+                let ledge = smoothstep(0.28, 0.72, strata * 0.62 + cleft * 0.38)
+                let mixVal = clampUnitFloat(ledge * 0.62 + micro * 0.24 + grain * 0.14)
                 var r = lerp(deepRGB.0, midRGB.0, mixVal)
                 var g = lerp(deepRGB.1, midRGB.1, mixVal)
                 var b = lerp(deepRGB.2, midRGB.2, mixVal)
 
-                // Fine understated honed mineral micro-grain (never bright white glare specks)
+                // Deep obsidian stone crevice contrast
+                let fissure = smoothstep(0.32, 0.08, cleft) * 0.42
+                r = lerp(r, cleftRGB.0, fissure)
+                g = lerp(g, cleftRGB.1, fissure)
+                b = lerp(b, cleftRGB.2, fissure)
+
+                // Ultra-restrained dark mineral micro-fleck (zero pale silver-grey sheen)
                 let glint = hashFloat(x: x >> 1, y: y >> 1, seed: seed &+ 71)
-                let mica: Float = glint > 0.986 ? (glint - 0.986) * 28.0 : 0.0
+                let mica: Float = glint > 0.989 ? (glint - 0.989) * 24.0 : 0.0
                 if mica > 0.0 {
-                    r = lerp(r, micaRGB.0, mica * 0.38)
-                    g = lerp(g, micaRGB.1, mica * 0.38)
-                    b = lerp(b, micaRGB.2, mica * 0.38)
+                    r = lerp(r, micaRGB.0, mica * 0.32)
+                    g = lerp(g, micaRGB.1, mica * 0.32)
+                    b = lerp(b, micaRGB.2, mica * 0.32)
                 }
 
                 let idx = row + x
@@ -754,19 +762,19 @@ public enum ProceduralASMRTextures {
                 diffuse[p4 + 2] = toByte(b)
                 diffuse[p4 + 3] = 255
 
-                height[idx] = clampUnitFloat(0.42 + ledge * 0.30 + (micro - 0.5) * 0.14 + (grain - 0.5) * 0.08)
-                let rough = clampFloat(0.64 + (1.0 - ledge) * 0.10 + (micro - 0.5) * 0.06 - mica * 0.06, min: 0.62, max: 0.78)
+                height[idx] = clampUnitFloat(0.42 + ledge * 0.30 - fissure * 0.14 + (micro - 0.5) * 0.14 + (grain - 0.5) * 0.08)
+                let rough = clampFloat(0.71 + (1.0 - ledge) * 0.09 + fissure * 0.05 + (micro - 0.5) * 0.06 - mica * 0.04, min: 0.68, max: 0.82)
                 roughness[idx] = toByte(rough)
             }
         }
 
         return ASMRPBRTextureSet(
             diffuse: makeRGBAImage(bytes: diffuse, width: size, height: size, isSRGB: true),
-            normal: makeNormalMapImage(fromHeight: height, width: size, height: size, strength: 0.40),
+            normal: makeNormalMapImage(fromHeight: height, width: size, height: size, strength: 0.42),
             roughness: makeGrayscaleImage(bytes: roughness, width: size, height: size),
-            metalness: 0.02,
+            metalness: 0.01,
             normalIntensity: 0.16,
-            fresnelExponent: 1.25,
+            fresnelExponent: 1.10,
             wrapRepeat: 2.0,
             resolution: size
         )
@@ -1273,23 +1281,32 @@ public enum ProceduralASMRTextures {
                     rough = clampFloat(0.04 + internalVein * 0.025 + frozenSpeck * 0.04 + (micro - 0.5) * 0.015, min: 0.03, max: 0.08)
 
                 case .sugarGlaze:
-                    // Deep jewel-lacquer candied sugar glass / torched amber brûlée with rich caramelized heat swirls
+                    // Deep jewel-lacquer candied hawthorn ruby glaze / torched amber brûlée with crisp spun-sugar sheen & sparkle
                     let swirl1 = tileableValueNoise(u: u, v: v, periodX: 5, periodY: 5, seed: seed)
                     let swirl2 = tileableValueNoise(u: u, v: v, periodX: 14, periodY: 14, seed: seed &+ 19)
                     let blister = tileableValueNoise(u: u, v: v, periodX: 30, periodY: 30, seed: seed &+ 43)
-                    let caramelMix = clampUnitFloat(smoothstep(0.28, 0.78, swirl1 * 0.6 + swirl2 * 0.4))
+                    let glazeVeil = powf(max(0.0, 1.0 - abs(swirl2 - 0.5) * 3.8), 2.8)
+                    let glintHash = hashFloat(x: x >> 1, y: y >> 1, seed: seed &+ 67)
+                    let sugarSparkle: Float = glintHash > 0.984 ? (glintHash - 0.984) * 42.0 : 0.0
+                    let caramelMix = clampUnitFloat(smoothstep(0.24, 0.78, swirl1 * 0.58 + swirl2 * 0.42))
 
-                    r = lerp(baseRGB.0 * 0.86, lerp(baseRGB.0, innerRGB.0, 0.34), caramelMix)
-                    g = lerp(baseRGB.1 * 0.84, lerp(baseRGB.1, innerRGB.1, 0.34), caramelMix)
-                    b = lerp(baseRGB.2 * 0.82, lerp(baseRGB.2, innerRGB.2, 0.34), caramelMix)
+                    r = lerp(baseRGB.0 * 0.80, lerp(baseRGB.0 * 1.12, innerRGB.0, 0.32), caramelMix)
+                    g = lerp(baseRGB.1 * 0.78, lerp(baseRGB.1 * 1.06, innerRGB.1, 0.32), caramelMix)
+                    b = lerp(baseRGB.2 * 0.78, lerp(baseRGB.2 * 1.06, innerRGB.2, 0.32), caramelMix)
 
-                    let heatDark = smoothstep(0.72, 0.95, blister) * 0.32
+                    // Spun-sugar crystalline highlight ribbon & micro-facet ruby/amber glints
+                    let lusterLift = clampUnitFloat(glazeVeil * 0.28 + sugarSparkle * 0.44)
+                    r = clampUnitFloat(lerp(r, min(1.0, innerRGB.0 * 1.18 + 0.16), lusterLift))
+                    g = clampUnitFloat(lerp(g, min(1.0, innerRGB.1 * 1.14 + 0.14), lusterLift))
+                    b = clampUnitFloat(lerp(b, min(1.0, innerRGB.2 * 1.14 + 0.14), lusterLift))
+
+                    let heatDark = smoothstep(0.74, 0.96, blister) * 0.30
                     r *= (1.0 - heatDark)
                     g *= (1.0 - heatDark * 1.18)
                     b *= (1.0 - heatDark * 1.28)
 
-                    h = clampUnitFloat(0.50 + (swirl1 - 0.5) * 0.14 + (blister - 0.5) * 0.24)
-                    rough = clampFloat(0.07 + (1.0 - wetness) * 0.05 + heatDark * 0.16, min: 0.06, max: 0.22)
+                    h = clampUnitFloat(0.50 + (swirl1 - 0.5) * 0.14 + (blister - 0.5) * 0.22 + glazeVeil * 0.10 + sugarSparkle * 0.14)
+                    rough = clampFloat(0.055 + (1.0 - wetness) * 0.045 + heatDark * 0.15 - glazeVeil * 0.018 - sugarSparkle * 0.03, min: 0.035, max: 0.20)
 
                 case .honeycombWax:
                     // Deep rich roasted golden beeswax (#8A4E0B .. #A86512) + dark glossy wildflower amber honey (#5E2906)
@@ -1470,17 +1487,28 @@ public enum ProceduralASMRTextures {
                     rough = clampFloat(0.20 + (1.0 - glaze) * 0.10 + ironFleck * 0.14, min: 0.18, max: 0.36)
 
                 case .crystalMineral:
-                    // Sharp angular Voronoi cleaved mineral facets (Rose Quartz, Kohakutou Jewel, Sea Salt)
+                    // Sharp angular Voronoi cleaved mineral facets with druzy veins & crisp micro-facet sparkle
+                    // (Kohakutou sugar crystal, Rose Quartz geode druzy, Maldon sea salt)
                     let (f1, f2, cellHash) = voronoiFacet(u: u, v: v, grid: microGrid, siteX: mSiteX, siteY: mSiteY, seed: seed)
-                    let ridge = smoothstep(0.10, 0.0, f2 - f1)
-                    let facetShade = 0.76 + cellHash * 0.34
+                    let ridge = smoothstep(0.115, 0.0, f2 - f1)
+                    let druzyNoise = tileableValueNoise(u: u, v: v, periodX: 52, periodY: 52, seed: seed &+ 47)
+                    let glintHash = hashFloat(x: x >> 1, y: y >> 1, seed: seed &+ 83)
+                    let microSparkle: Float = glintHash > 0.976 ? (glintHash - 0.976) * 34.0 : 0.0
+                    let facetShade = 0.68 + cellHash * 0.44
 
-                    r = clampUnitFloat(lerp(baseRGB.0 * facetShade, innerRGB.0, ridge * 0.42))
-                    g = clampUnitFloat(lerp(baseRGB.1 * facetShade, innerRGB.1, ridge * 0.42))
-                    b = clampUnitFloat(lerp(baseRGB.2 * facetShade, innerRGB.2, ridge * 0.42))
+                    r = clampUnitFloat(lerp(baseRGB.0 * facetShade, lerp(innerRGB.0, 0.96, 0.22), ridge * 0.54))
+                    g = clampUnitFloat(lerp(baseRGB.1 * facetShade, lerp(innerRGB.1, 0.96, 0.22), ridge * 0.54))
+                    b = clampUnitFloat(lerp(baseRGB.2 * facetShade, lerp(innerRGB.2, 0.98, 0.22), ridge * 0.54))
 
-                    h = clampUnitFloat(0.36 + (1.0 - min(f1, 1.0)) * 0.44 + cellHash * 0.12 - ridge * 0.18)
-                    rough = clampFloat(0.12 + cellHash * 0.10 + ridge * 0.22, min: 0.10, max: 0.38)
+                    if microSparkle > 0.0 {
+                        let glAmt = clampUnitFloat(microSparkle * 0.46)
+                        r = clampUnitFloat(lerp(r, lerp(innerRGB.0, 0.98, 0.48), glAmt))
+                        g = clampUnitFloat(lerp(g, lerp(innerRGB.1, 0.98, 0.48), glAmt))
+                        b = clampUnitFloat(lerp(b, lerp(innerRGB.2, 1.00, 0.48), glAmt))
+                    }
+
+                    h = clampUnitFloat(0.36 + (1.0 - min(f1, 1.0)) * 0.44 + cellHash * 0.14 - ridge * 0.20 + (druzyNoise - 0.5) * 0.08 + microSparkle * 0.14)
+                    rough = clampFloat(0.07 + cellHash * 0.11 + ridge * 0.26 + (druzyNoise - 0.5) * 0.04 - microSparkle * 0.10, min: 0.05, max: 0.40)
 
                 case .glossyPolymer:
                     // Smoky cool translucent polymer (#3B586E .. #537691) with crisp dome rim shading on dark velvet
@@ -1768,15 +1796,18 @@ public enum ProceduralASMRTextures {
                     h = clampUnitFloat(0.36 + (1.0 - min(f1, 1.0)) * 0.46 + cellHash * 0.12 - ridge * 0.16)
                     rough = clampFloat(0.04 + ridge * 0.24 + cellHash * 0.05, min: 0.04, max: 0.32)
                 } else if useFacets {
-                    // Crystalline snapped sugar-glass / mineral crystal cleavage interior
+                    // Crystalline snapped sugar-glass / mineral crystal cleavage interior with crisp druzy micro-glints
                     let (f1, f2, cellHash) = voronoiFacet(u: u, v: v, grid: facetGrid, siteX: fSiteX, siteY: fSiteY, seed: seed)
-                    let ridge = smoothstep(0.09, 0.0, f2 - f1)
-                    let shade = 0.78 + cellHash * 0.34
-                    r = clampUnitFloat(lerp(innerRGB.0 * shade, lerp(innerRGB.0, 0.94, 0.35), ridge * 0.50))
-                    g = clampUnitFloat(lerp(innerRGB.1 * shade, lerp(innerRGB.1, 0.94, 0.35), ridge * 0.50))
-                    b = clampUnitFloat(lerp(innerRGB.2 * shade, lerp(innerRGB.2, 0.94, 0.35), ridge * 0.50))
-                    h = clampUnitFloat(0.34 + (1.0 - min(f1, 1.0)) * 0.48 + cellHash * 0.12 - ridge * 0.16)
-                    rough = clampFloat(0.10 + cellHash * 0.08 + ridge * 0.18, min: 0.08, max: 0.34)
+                    let ridge = smoothstep(0.10, 0.0, f2 - f1)
+                    let glintHash = hashFloat(x: x >> 1, y: y >> 1, seed: seed &+ 97)
+                    let innerGlint: Float = glintHash > 0.978 ? (glintHash - 0.978) * 34.0 : 0.0
+                    let shade = 0.72 + cellHash * 0.42
+                    let lift = clampUnitFloat(ridge * 0.54 + innerGlint * 0.42)
+                    r = clampUnitFloat(lerp(innerRGB.0 * shade, lerp(innerRGB.0, 0.96, 0.42), lift))
+                    g = clampUnitFloat(lerp(innerRGB.1 * shade, lerp(innerRGB.1, 0.96, 0.42), lift))
+                    b = clampUnitFloat(lerp(innerRGB.2 * shade, lerp(innerRGB.2, 0.98, 0.42), lift))
+                    h = clampUnitFloat(0.34 + (1.0 - min(f1, 1.0)) * 0.48 + cellHash * 0.14 - ridge * 0.18 + innerGlint * 0.12)
+                    rough = clampFloat(0.07 + cellHash * 0.09 + ridge * 0.20 - innerGlint * 0.06, min: 0.05, max: 0.34)
                 } else if isHoney {
                     // Glossy dripping wildflower amber honey interior (#5E2906 .. #964A0C)
                     let flow1 = tileableValueNoise(u: u, v: v, periodX: 6, periodY: 6, seed: seed)
@@ -1889,7 +1920,7 @@ public enum ProceduralASMRTextures {
         case .crystalIce:
             return StyleOpticalProfile(metalness: 0.05, normalStrength: 0.36, normalIntensity: 0.14, fresnelExponent: 3.2, transparency: 0.36, clearCoat: 0.52, writesToDepthBuffer: false, wrapRepeat: 1.0)
         case .sugarGlaze:
-            return StyleOpticalProfile(metalness: 0.02, normalStrength: 0.38, normalIntensity: 0.15, fresnelExponent: 2.3, transparency: 0.94, clearCoat: 0.62, writesToDepthBuffer: true, wrapRepeat: 1.0)
+            return StyleOpticalProfile(metalness: 0.02, normalStrength: 0.40, normalIntensity: 0.16, fresnelExponent: 2.75, transparency: 0.94, clearCoat: 0.86, writesToDepthBuffer: true, wrapRepeat: 1.0)
         case .honeycombWax:
             return StyleOpticalProfile(metalness: 0.01, normalStrength: 0.56, normalIntensity: 0.28, fresnelExponent: 1.75, transparency: 1.0, clearCoat: 0.22 + wet * 0.14, writesToDepthBuffer: true, wrapRepeat: 1.0)
         case .chalkPowder:
@@ -1907,7 +1938,7 @@ public enum ProceduralASMRTextures {
         case .ceramicGlaze:
             return StyleOpticalProfile(metalness: 0.02, normalStrength: 0.28, normalIntensity: 0.11, fresnelExponent: 1.75, transparency: 1.0, clearCoat: 0.34, writesToDepthBuffer: true, wrapRepeat: 1.0)
         case .crystalMineral:
-            return StyleOpticalProfile(metalness: 0.06, normalStrength: 0.50, normalIntensity: 0.24, fresnelExponent: 2.3, transparency: 0.88, clearCoat: 0.45, writesToDepthBuffer: true, wrapRepeat: 1.0)
+            return StyleOpticalProfile(metalness: 0.06, normalStrength: 0.52, normalIntensity: 0.25, fresnelExponent: 2.65, transparency: 0.86, clearCoat: 0.68, writesToDepthBuffer: true, wrapRepeat: 1.0)
         case .glossyPolymer:
             return StyleOpticalProfile(metalness: 0.03, normalStrength: 0.38, normalIntensity: 0.16, fresnelExponent: 2.65, transparency: 0.62, clearCoat: 0.58, writesToDepthBuffer: true, wrapRepeat: 1.0)
         case .waxSeal:
@@ -1922,7 +1953,7 @@ public enum ProceduralASMRTextures {
         case .crystalIce:
             return StyleAlbedoProfile(maxLuma: 0.31, minLuma: 0.16, satBoost: 1.45, gamma: 1.45)
         case .sugarGlaze:
-            return StyleAlbedoProfile(maxLuma: 0.42, minLuma: 0.08, satBoost: 1.08, gamma: 1.24)
+            return StyleAlbedoProfile(maxLuma: 0.44, minLuma: 0.08, satBoost: 1.24, gamma: 1.22)
         case .honeycombWax:
             return StyleAlbedoProfile(maxLuma: 0.42, minLuma: 0.14, satBoost: 1.18, gamma: 1.38)
         case .chalkPowder:
@@ -1940,7 +1971,7 @@ public enum ProceduralASMRTextures {
         case .ceramicGlaze:
             return StyleAlbedoProfile(maxLuma: 0.68, minLuma: 0.14, satBoost: 1.06, gamma: 1.10)
         case .crystalMineral:
-            return StyleAlbedoProfile(maxLuma: 0.62, minLuma: 0.16, satBoost: 1.15, gamma: 1.18)
+            return StyleAlbedoProfile(maxLuma: 0.62, minLuma: 0.16, satBoost: 1.28, gamma: 1.18)
         case .glossyPolymer:
             return StyleAlbedoProfile(maxLuma: 0.37, minLuma: 0.18, satBoost: 1.42, gamma: 1.65)
         case .waxSeal:

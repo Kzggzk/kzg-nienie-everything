@@ -49,6 +49,15 @@ public struct ContentView: View {
                 HStack(alignment: .top, spacing: 16) {
                     // Main Stage Column (Open Hero Center + Bottom Tactile Console)
                     VStack(spacing: 10) {
+                        if isRegularWidth == false, let activePlaylist = viewModel.activePlaylist {
+                            NieNieActivePlaylistPill(
+                                playlist: activePlaylist,
+                                viewModel: viewModel,
+                                compactForSidebar: false
+                            )
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                        }
+
                         if viewModel.isInTrialPreview {
                             NieNieTrialPreviewBanner(viewModel: viewModel)
                                 .transition(.opacity.combined(with: .move(edge: .top)))
@@ -97,6 +106,7 @@ public struct ContentView: View {
             NieNieKeyboardShortcutBridge(viewModel: viewModel)
                 .accessibilityHidden(true)
         }
+        .animation(NieNieSpring.tactileSnap, value: viewModel.activePlaylist)
         .animation(NieNieSpring.quickFade, value: viewModel.isInTrialPreview)
         .animation(NieNieSpring.quickFade, value: viewModel.toastBanner != nil)
         .animation(NieNieSpring.tactileSnap, value: viewModel.session.isDestroyed)
@@ -400,6 +410,101 @@ private struct NieNieToastPill: View {
     }
 }
 
+// MARK: - Active ASMR Playlist Floating HUD Pill
+
+private struct NieNieActivePlaylistPill: View {
+    let playlist: ASMRPlaylistPreset
+    @ObservedObject var viewModel: NieNieViewModel
+    let compactForSidebar: Bool
+
+    @Environment(\.nieniePalette) private var palette
+    @Environment(\.nienieLanguage) private var language
+
+    private var accentColor: Color {
+        Color(nienieHex: playlist.accentHex)
+    }
+
+    private var trackPositionLabel: String {
+        let total = max(1, playlist.specimenIDs.count)
+        let current = min(total, max(1, viewModel.playlistCursorIndex + 1))
+        return "\(current)/\(total)"
+    }
+
+    var body: some View {
+        HStack(spacing: compactForSidebar ? 6 : 8) {
+            Image(systemName: playlist.symbolName)
+                .font(.system(size: compactForSidebar ? 11 : 12, weight: .semibold))
+                .foregroundStyle(accentColor)
+                .frame(width: compactForSidebar ? 22 : 24, height: compactForSidebar ? 22 : 24)
+                .background(Circle().fill(accentColor.opacity(0.18)))
+
+            Text(playlist.title(language))
+                .font(compactForSidebar ? NieNieTypography.caption : NieNieTypography.hudPill)
+                .fontWeight(.semibold)
+                .foregroundStyle(palette.meterInk)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .layoutPriority(1)
+
+            if compactForSidebar == false {
+                Text(trackPositionLabel)
+                    .nienieMeterReadout(size: .unit, color: palette.meterMuted)
+                    .fixedSize()
+            }
+
+            Spacer(minLength: 2)
+
+            Button {
+                viewModel.advancePlaylistNext()
+            } label: {
+                HStack(spacing: 3) {
+                    Text(NieNieL10n.Playlist.nextTrack(language))
+                        .font(NieNieTypography.microLabel)
+                        .fontWeight(.semibold)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    Text("→")
+                        .font(.system(size: 11, weight: .bold))
+                }
+                .foregroundStyle(Color(nienieHex: 0x0E0D10))
+                .padding(.horizontal, compactForSidebar ? 8 : 10)
+                .padding(.vertical, 5)
+                .frame(minHeight: 28)
+                .background(Capsule().fill(accentColor))
+            }
+            .buttonStyle(NieNieGoldPillButtonStyle())
+            .accessibilityIdentifier("hud.playlist.next")
+
+            Button {
+                viewModel.stopPlaylist()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10.5, weight: .bold))
+                    .foregroundStyle(palette.meterInk.opacity(0.85))
+                    .frame(width: 28, height: 28)
+                    .background(Circle().fill(Color.white.opacity(0.12)))
+            }
+            .buttonStyle(NieNieGoldPillButtonStyle())
+            .accessibilityLabel(NieNieL10n.Playlist.stopMix(language))
+            .accessibilityIdentifier("hud.playlist.stop")
+        }
+        .padding(.horizontal, compactForSidebar ? 8 : 11)
+        .padding(.vertical, compactForSidebar ? 5 : 6)
+        .background {
+            ZStack {
+                Capsule().fill(.ultraThinMaterial)
+                Capsule().fill(palette.meterWellSurface)
+            }
+        }
+        .overlay {
+            Capsule().strokeBorder(accentColor.opacity(0.58), lineWidth: 0.95)
+        }
+        .shadow(color: palette.softShadow, radius: 10, x: 0, y: 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("hud.playlist.pill")
+    }
+}
+
 // MARK: - Live Binaural Spectrogram & Stress/Combo Telemetry Capsule
 
 private struct NieNieLiveTelemetryCapsule: View {
@@ -672,6 +777,12 @@ private struct NieNieIPadSoundboardSidebar: View {
     private var isZH: Bool { language.isChinese }
     private var specimen: ASMRSpecimen { viewModel.selectedSpecimen }
 
+    private var cleanEndlessTitle: String {
+        NieNieL10n.HUD.endlessShort(language)
+            .replacingOccurrences(of: "∞", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     private var quickSpecimens: [ASMRSpecimen] {
         let favs = NieNieCatalog.specimens.filter {
             viewModel.entitlements.favoriteSpecimenIDs.contains($0.id) && viewModel.isSpecimenUnlocked($0)
@@ -855,14 +966,14 @@ private struct NieNieIPadSoundboardSidebar: View {
                 }
             }
 
-            // 5. Endless Combo Flow Toggle
+            // 5. Endless Combo Flow Toggle (Single SF Symbol infinity + clean text)
             HStack(spacing: 8) {
                 Image(systemName: "infinity")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(
                         viewModel.endlessFlowEnabled ? palette.accentGoldText : palette.inkMuted
                     )
-                Text(NieNieL10n.HUD.endlessShort(language))
+                Text(cleanEndlessTitle)
                     .font(NieNieTypography.caption)
                     .fontWeight(.semibold)
                     .foregroundStyle(palette.inkPrimary)
@@ -879,7 +990,7 @@ private struct NieNieIPadSoundboardSidebar: View {
                 }
                 .labelsHidden()
                 .tint(palette.accentGold)
-                .accessibilityLabel(NieNieL10n.HUD.endlessShort(language))
+                .accessibilityLabel(cleanEndlessTitle)
                 .accessibilityIdentifier("nienie.sidebar.endless.toggle")
             }
             .padding(.horizontal, 10)
@@ -896,9 +1007,79 @@ private struct NieNieIPadSoundboardSidebar: View {
                     )
             )
 
+            // 6. Curated ASMR Mixes Quick-Launch Grid (2x2) + Active Mix Bar
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Text(NieNieL10n.Playlist.sectionTitle(language))
+                        .font(NieNieTypography.microLabel)
+                        .foregroundStyle(palette.inkMuted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    Spacer(minLength: 4)
+                    if viewModel.activePlaylist != nil {
+                        Text(NieNieL10n.Playlist.activeBadge(language))
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(palette.accentGoldText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                    }
+                }
+
+                if let activePlaylist = viewModel.activePlaylist {
+                    NieNieActivePlaylistPill(
+                        playlist: activePlaylist,
+                        viewModel: viewModel,
+                        compactForSidebar: true
+                    )
+                }
+
+                LazyVGrid(
+                    columns: [
+                        GridItem(.flexible(), spacing: 6),
+                        GridItem(.flexible(), spacing: 6)
+                    ],
+                    spacing: 6
+                ) {
+                    ForEach(ASMRPlaylistPreset.allCases) { preset in
+                        let active = viewModel.activePlaylist == preset
+                        let presetAccent = Color(nienieHex: preset.accentHex)
+                        Button {
+                            viewModel.startPlaylist(preset)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: preset.symbolName)
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(active ? palette.accentGoldInk : presetAccent)
+                                Text(preset.title(language))
+                                    .font(NieNieTypography.caption)
+                                    .fontWeight(.semibold)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 30)
+                            .padding(.horizontal, 7)
+                            .foregroundStyle(active ? palette.accentGoldInk : palette.inkPrimary)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(active ? palette.accentGold : palette.surfaceElevated)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(
+                                        active ? palette.accentGold : presetAccent.opacity(0.38),
+                                        lineWidth: active ? 1.0 : 0.75
+                                    )
+                            )
+                        }
+                        .buttonStyle(NieNieGoldPillButtonStyle())
+                        .accessibilityIdentifier("ipad.playlist.\(preset.rawValue)")
+                    }
+                }
+            }
+
             NieNieHairlineDivider()
 
-            // 6. 4-Studio Quick Pads
+            // 7. 4-Studio Quick Pads
             VStack(alignment: .leading, spacing: 6) {
                 Text(NieNieL10n.Studios.sectionTitle(language))
                     .font(NieNieTypography.microLabel)
