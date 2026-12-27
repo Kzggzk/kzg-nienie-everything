@@ -1,0 +1,23 @@
+《捏捏万物 - 极致3D解压ASMR》（com.kzg.nienie）App Store 审核说明
+
+1. 12 款永久免费藏品 + 22 款可选 StoreKit 2 买断项目与 5 秒试玩：
+   - 无需注册账号、登录或订阅，离线即可畅玩。
+   - 12 款 3D 解压藏品完全免费且不限次使用（含全部 6 种工具与 4 种工坊环境）：冰冻青提、手雕方冰、冰糖葫芦脆壳、原巢琥珀蜂蜜、抹茶脆壳巧克、丝绒粉饼、焦糖布丁脆壳、法棍脆皮、海盐晶体块、霜秋干枫叶、气泡膜矩阵、细腻动力沙。
+   - 22 款进阶珍藏采用标准 StoreKit 2 非消耗型一次性买断（单品 $0.99，ID 为 com.kzg.nienie.item.<specimen_id>），亦提供一次性买断全藏品典藏通行证（$4.99，ID 为 com.kzg.nienie.vault.all）。
+   - 每款未解锁珍藏均内置 5 秒实时 3D 舞台试玩，方便用户在购买前真实体验物理反馈与双耳音效。
+   - 在「藏品柜」及「设置」中均清晰提供「恢复购买（Restore Purchases）」入口，基于原生 StoreKit 2（AppStore.sync() 与 Transaction.currentEntitlements）实时校验证书。
+
+2. 快速体验指引：
+   - 启动即进入全屏 3D 舞台（默认展示冰冻青提）。
+   - 底部工具栏可一键切换双指捏碎、薄刃切片、刻刀卷屑、黄铜敲裂、压滚碾碎与逐粒爆破；左右滑动时可感受到 44.1 kHz 双耳声像在左右耳之间丝滑移动，并可在频谱图中实时观察。
+
+3. 零广告、零追踪与纯端侧隐私合规：
+   - 未集成任何广告 SDK 或第三方分析遥测 SDK（NSPrivacyTracking = false，NSPrivacyCollectedDataTypes 为空）。
+   - 所有 3D 渲染、断裂物理与双耳音频合成均在设备本地运行，飞行模式下亦可完整使用（仅发起或恢复可选内购时使用 Apple StoreKit 2 网络服务）。
+
+4. 后台音频共存、温控与权限说明：
+   - 音频会话默认采用 .ambient + .mixWithOthers，与后台音乐/播客无冲突；设置中支持独立调节 ASMR 音量、环境音量、双耳声场宽度、贴耳增益及静音。
+   - 设置 -> 画质与温控提供节能（30 fps）、均衡（60 fps）与工坊抗锯齿 3 档模式。
+   - 主应用与 NieNieWidget 的 PrivacyInfo.xcprivacy 均严格仅声明 CA92.1（UserDefaults）。
+   - 仅当用户主动点击保存品鉴卡 PNG 至相册时才请求仅写入权限（NSPhotoLibraryAddUsageDescription），启动绝不弹窗。
+   - 完整支持 iPhone / iPad Pro 通用界面、深浅色双主题、中英文即时切换及 nienie:// 小组件深链。

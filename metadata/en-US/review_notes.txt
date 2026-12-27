@@ -1,0 +1,25 @@
+App Review Notes for NieNie Everything: 3D ASMR (com.kzg.nienie)
+
+1. Free Content, Optional Non-Consumable StoreKit 2 IAPs & 5-Second Preview:
+   - No login, account, subscription, or internet connection is required to use the app.
+   - 12 full 3D ASMR specimens are 100% free with unlimited play across all 6 tactile tools and all 4 studio environments: Frozen Emerald Grape, Hand-Carved Crystal Ice Cube, Candied Hawthorn Shell, Raw Golden Honeycomb, Matcha Shell Chocolate, Velvet Pressed Powder, Crème Brûlée Crust, Artisan Baguette, Flaky Sea Salt, Autumn Maple Leaf, Bubble Wrap Matrix, and Kinetic Sand Brick.
+   - 22 optional premium specimens are offered as one-time Non-Consumable StoreKit 2 unlocks ($0.99 each, IDs com.kzg.nienie.item.<specimen_id>), or all 22 can be unlocked permanently in one purchase via the All-Access Vault Pass ($4.99 Non-Consumable, ID com.kzg.nienie.vault.all).
+   - Every locked specimen includes a built-in 5-second live 3D tactile preview on the stage so users can test its physics and binaural acoustics before purchasing.
+   - A standard "Restore Purchases" button (AppStore.sync() + Transaction.currentEntitlements verification) is prominently available in both the Specimen Vault / Store sheet and Settings.
+
+2. Quick Walkthrough of the 6 Tactile Tools & Binaural Audio:
+   - Open the app directly onto the full-bleed 3D tactile stage (starts with Frozen Emerald Grape).
+   - Pinch & Crush: Press/pinch or hold to build stress until fissures spread and shatter into 3D shards.
+   - Damascus Slice / Soap Carve / Brass Tap / Walnut Roller / Pop & Burst: Switch tools via the bottom tool selector bar and drag, swipe, tap, or roll directly on the 3D specimen.
+   - Moving touch horizontally pans the live 44.1 kHz binaural audio smoothly between left and right ears, visualized in the optional live 24-band spectrogram.
+
+3. Zero Ads, Zero Tracking & Offline-First Architecture:
+   - Contains zero advertising SDKs, zero analytics/telemetry SDKs, and zero cross-app tracking (NSPrivacyTracking = false; NSPrivacyCollectedDataTypes is empty).
+   - All 3D rendering, fracture physics, and 44.1 kHz procedural audio synthesis execute 100% locally on-device and work seamlessly in Airplane Mode (network is only used by Apple StoreKit 2 when completing or restoring optional purchases).
+
+4. Background Audio Coexistence, Thermal Governance & Permissions:
+   - Uses AVAudioSession category .ambient with .mixWithOthers by default so background music or podcasts continue uninterrupted (configurable in Settings alongside ASMR Volume, Room Ambience Volume, Binaural Width, Ear-Proximity Boost, and Mute).
+   - Settings -> Graphics & Thermal provides Eco (30 fps), Balanced (60 fps), and Studio AA presets.
+   - Both NieNieEverything and NieNieWidget PrivacyInfo.xcprivacy strictly declare CA92.1 (UserDefaults) only.
+   - Photo Library write-only permission (NSPhotoLibraryAddUsageDescription) is never prompted at launch; it is only requested if the user explicitly taps Save to Photos on an exported Session Monograph PNG card.
+   - Supports Universal iPhone & iPad Pro layouts, Studio Obsidian Dark & Carrara Atelier Light themes, English / Simplified Chinese live switching, and WidgetKit deep linking via nienie://.

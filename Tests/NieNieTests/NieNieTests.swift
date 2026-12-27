@@ -1,0 +1,2980 @@
+import Foundation
+import SceneKit
+import SwiftUI
+import UIKit
+import XCTest
+@testable import NieNieEverything
+
+// MARK: - Swift 6 Concurrency-Clean File-Scope Test Helpers
+
+private final class NieNieTestTempRegistry: @unchecked Sendable {
+    static let shared = NieNieTestTempRegistry()
+    private let lock = NSLock()
+    private var directories: [URL] = []
+
+    func register(_ url: URL) {
+        lock.lock()
+        directories.append(url)
+        lock.unlock()
+    }
+
+    func cleanupAll() {
+        lock.lock()
+        let pending = directories
+        directories.removeAll()
+        lock.unlock()
+        for url in pending {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+}
+
+private func makeTempDirectory() throws -> URL {
+    let dir = FileManager.default.temporaryDirectory
+        .appendingPathComponent("NieNieTests_\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    NieNieTestTempRegistry.shared.register(dir)
+    return dir
+}
+
+private func directoryContents(at url: URL) throws -> [URL] {
+    try FileManager.default.contentsOfDirectory(
+        at: url,
+        includingPropertiesForKeys: nil,
+        options: [.skipsHiddenFiles]
+    )
+}
+
+private func rms(_ samples: [Float]) -> Double {
+    guard samples.isEmpty == false else { return 0.0 }
+    var sumSquares = 0.0
+    for sample in samples {
+        let value = Double(sample)
+        sumSquares += value * value
+    }
+    return sqrt(sumSquares / Double(samples.count))
+}
+
+private func allFinite(_ samples: [Float]) -> Bool {
+    for sample in samples {
+        if sample.isFinite == false {
+            return false
+        }
+    }
+    return true
+}
+
+private func maxAbs(_ samples: [Float]) -> Float {
+    var peak: Float = 0.0
+    for sample in samples {
+        let mag = abs(sample)
+        if mag > peak {
+            peak = mag
+        }
+    }
+    return peak
+}
+
+private func makeUTCDate(year: Int, month: Int, day: Int) throws -> Date {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+    var components = DateComponents()
+    components.year = year
+    components.month = month
+    components.day = day
+    components.hour = 12
+    components.minute = 0
+    components.second = 0
+    return try XCTUnwrap(calendar.date(from: components))
+}
+
+private func rgbaComponents(of color: Color, isDark: Bool) -> (r: Double, g: Double, b: Double, a: Double) {
+    let style: UIUserInterfaceStyle = isDark ? .dark : .light
+    let trait = UITraitCollection(userInterfaceStyle: style)
+    let resolved = UIColor(color).resolvedColor(with: trait)
+    var r: CGFloat = 0
+    var g: CGFloat = 0
+    var b: CGFloat = 0
+    var a: CGFloat = 0
+    if resolved.getRed(&r, green: &g, blue: &b, alpha: &a) {
+        return (Double(r), Double(g), Double(b), Double(a))
+    }
+    var white: CGFloat = 0
+    if resolved.getWhite(&white, alpha: &a) {
+        return (Double(white), Double(white), Double(white), Double(a))
+    }
+    return (0.0, 0.0, 0.0, 1.0)
+}
+
+private func compositeOver(
+    foreground: (r: Double, g: Double, b: Double, a: Double),
+    background: (r: Double, g: Double, b: Double, a: Double)
+) -> (r: Double, g: Double, b: Double) {
+    let alpha = min(1.0, max(0.0, foreground.a))
+    return (
+        r: foreground.r * alpha + background.r * (1.0 - alpha),
+        g: foreground.g * alpha + background.g * (1.0 - alpha),
+        b: foreground.b * alpha + background.b * (1.0 - alpha)
+    )
+}
+
+private func relativeLuminance(r: Double, g: Double, b: Double) -> Double {
+    func linearize(_ channel: Double) -> Double {
+        let c = min(1.0, max(0.0, channel))
+        return c <= 0.04045 ? (c / 12.92) : pow((c + 0.055) / 1.055, 2.4)
+    }
+    return 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b)
+}
+
+private func wcagContrastRatio(
+    foreground: Color,
+    background: Color,
+    canvasFallback: Color,
+    isDark: Bool
+) -> Double {
+    let canvasRGBA = rgbaComponents(of: canvasFallback, isDark: isDark)
+    let bgRaw = rgbaComponents(of: background, isDark: isDark)
+    let bg = compositeOver(foreground: bgRaw, background: canvasRGBA)
+    let fgRaw = rgbaComponents(of: foreground, isDark: isDark)
+    let fg = compositeOver(foreground: fgRaw, background: (bg.r, bg.g, bg.b, 1.0))
+
+    let lum1 = relativeLuminance(r: fg.r, g: fg.g, b: fg.b)
+    let lum2 = relativeLuminance(r: bg.r, g: bg.g, b: bg.b)
+    let lighter = max(lum1, lum2)
+    let darker = min(lum1, lum2)
+    return (lighter + 0.05) / (darker + 0.05)
+}
+
+private func parsePNGDimensions(_ data: Data) -> (width: Int, height: Int)? {
+    guard data.count >= 24 else { return nil }
+    let signature: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
+    let bytes = [UInt8](data.prefix(24))
+    for idx in 0..<signature.count {
+        if bytes[idx] != signature[idx] {
+            return nil
+        }
+    }
+    // IHDR chunk tag at bytes 12...15
+    guard bytes[12] == 0x49, bytes[13] == 0x48, bytes[14] == 0x44, bytes[15] == 0x52 else {
+        return nil
+    }
+    let width = (Int(bytes[16]) << 24) | (Int(bytes[17]) << 16) | (Int(bytes[18]) << 8) | Int(bytes[19])
+    let height = (Int(bytes[20]) << 24) | (Int(bytes[21]) << 16) | (Int(bytes[22]) << 8) | Int(bytes[23])
+    return (width, height)
+}
+
+private func makeSampleRecord(
+    specimenID: String = "frozen_grape",
+    tool: TactileTool = .pinchCrush,
+    studio: StudioEnvironment = .midnightSlate,
+    tingleScore: Int = 94,
+    comboPeak: Int = 18,
+    crackCount: Int = 6,
+    slicesCompleted: Int = 0,
+    durationSeconds: Double = 14.5,
+    createdAt: Date = Date(),
+    isPinnedFavorite: Bool = false
+) -> CompletedCrushRecord {
+    CompletedCrushRecord(
+        specimenID: specimenID,
+        toolRawValue: tool.rawValue,
+        studioRawValue: studio.rawValue,
+        tingleScore: tingleScore,
+        comboPeak: comboPeak,
+        crackCount: crackCount,
+        slicesCompleted: slicesCompleted,
+        durationSeconds: durationSeconds,
+        createdAt: createdAt,
+        isPinnedFavorite: isPinnedFavorite
+    )
+}
+
+final class NieNieTests: XCTestCase {
+
+    override func tearDown() {
+        NieNieTestTempRegistry.shared.cleanupAll()
+        super.tearDown()
+    }
+
+    // =========================================================================
+    // MARK: - SECTION A: Catalog & 34-Specimen Spec (28 Tests)
+    // =========================================================================
+
+    func testCatalog_01_TotalCountIsExact34() {
+        XCTAssertEqual(NieNieCatalog.specimens.count, 34)
+    }
+
+    func testCatalog_02_FreeCountIsExact12() {
+        XCTAssertEqual(NieNieCatalog.freeSpecimens.count, 12)
+        XCTAssertTrue(NieNieCatalog.freeSpecimens.allSatisfy { $0.isFree })
+    }
+
+    func testCatalog_03_PremiumCountIsExact22() {
+        XCTAssertEqual(NieNieCatalog.premiumSpecimens.count, 22)
+        XCTAssertTrue(NieNieCatalog.premiumSpecimens.allSatisfy { $0.isFree == false })
+    }
+
+    func testCatalog_04_ZeroDuplicateSpecimenIDs() {
+        let ids = NieNieCatalog.specimens.map { $0.id }
+        XCTAssertEqual(Set(ids).count, 34)
+        XCTAssertTrue(ids.allSatisfy { $0.isEmpty == false })
+    }
+
+    func testCatalog_05_AllFreeSpecimensHaveNilProductIDAndZeroPrice() {
+        for specimen in NieNieCatalog.freeSpecimens {
+            XCTAssertNil(specimen.iapProductID, "Free specimen \(specimen.id) must not carry an IAP product ID")
+            XCTAssertEqual(specimen.priceUSD, 0.0, accuracy: 0.0001, "Free specimen \(specimen.id) must cost $0.00")
+        }
+    }
+
+    func testCatalog_06_AllPremiumSpecimensHaveCanonicalProductIDAnd099Price() {
+        for specimen in NieNieCatalog.premiumSpecimens {
+            XCTAssertEqual(
+                specimen.iapProductID,
+                "com.kzg.nienie.item.\(specimen.id)",
+                "Premium specimen \(specimen.id) has non-canonical SKU"
+            )
+            XCTAssertEqual(specimen.priceUSD, 0.99, accuracy: 0.0001)
+        }
+    }
+
+    func testCatalog_07_AllAccessVaultProductIDAndPrice() {
+        XCTAssertEqual(NieNieCatalog.allAccessProductID, "com.kzg.nienie.vault.all")
+        XCTAssertEqual(NieNieCatalog.allAccessPriceUSD, 4.99, accuracy: 0.0001)
+        XCTAssertEqual(NieNieCatalog.singleSpecimenPriceUSD, 0.99, accuracy: 0.0001)
+    }
+
+    func testCatalog_08_AllIAPProductIDsContainsExact23UniqueSKUs() {
+        let skus = NieNieCatalog.allIAPProductIDs
+        XCTAssertEqual(skus.count, 23)
+        XCTAssertEqual(Set(skus).count, 23)
+        XCTAssertTrue(skus.contains("com.kzg.nienie.vault.all"))
+        for specimen in NieNieCatalog.premiumSpecimens {
+            XCTAssertTrue(skus.contains("com.kzg.nienie.item.\(specimen.id)"))
+        }
+    }
+
+    func testCatalog_09_EverySpecimenGeometryKindCoveredExactlyOnce() {
+        XCTAssertEqual(SpecimenGeometryKind.allCases.count, 34)
+        let covered = NieNieCatalog.specimens.map { $0.geometryKind }
+        XCTAssertEqual(Set(covered).count, 34)
+        XCTAssertEqual(Set(covered), Set(SpecimenGeometryKind.allCases))
+    }
+
+    func testCatalog_10_EveryAcousticProfileCoveredAcrossCatalog() {
+        XCTAssertEqual(AcousticProfile.allCases.count, 12)
+        let covered = Set(NieNieCatalog.specimens.map { $0.acousticProfile })
+        XCTAssertEqual(covered, Set(AcousticProfile.allCases))
+        for profile in AcousticProfile.allCases {
+            XCTAssertFalse(profile.titleEN.isEmpty)
+            XCTAssertFalse(profile.titleZH.isEmpty)
+            XCTAssertFalse(profile.dominantFrequencyBandLabel.isEmpty)
+            XCTAssertEqual(profile.title(isChinese: true), profile.titleZH)
+            XCTAssertEqual(profile.title(isChinese: false), profile.titleEN)
+        }
+    }
+
+    func testCatalog_11_EverySpecimenFamilyCoveredWithValidMetadata() {
+        XCTAssertEqual(SpecimenFamily.allCases.count, 6)
+        let covered = Set(NieNieCatalog.specimens.map { $0.family })
+        XCTAssertEqual(covered, Set(SpecimenFamily.allCases))
+        for family in SpecimenFamily.allCases {
+            XCTAssertFalse(family.titleEN.isEmpty)
+            XCTAssertFalse(family.titleZH.isEmpty)
+            XCTAssertFalse(family.shortTitleEN.isEmpty)
+            XCTAssertFalse(family.shortTitleZH.isEmpty)
+            XCTAssertFalse(family.systemImage.isEmpty)
+            XCTAssertGreaterThan(family.accentHex, 0)
+            XCTAssertGreaterThan(NieNieCatalog.specimens(in: family).count, 0)
+        }
+    }
+
+    func testCatalog_12_EveryTactileToolCoveredAsPrimaryAndSupported() {
+        XCTAssertEqual(TactileTool.allCases.count, 6)
+        let primaries = Set(NieNieCatalog.specimens.map { $0.primaryTool })
+        XCTAssertEqual(primaries, Set(TactileTool.allCases))
+        for tool in TactileTool.allCases {
+            XCTAssertFalse(tool.titleEN.isEmpty)
+            XCTAssertFalse(tool.titleZH.isEmpty)
+            XCTAssertFalse(tool.shortTitleEN.isEmpty)
+            XCTAssertFalse(tool.shortTitleZH.isEmpty)
+            XCTAssertFalse(tool.actionVerbEN.isEmpty)
+            XCTAssertFalse(tool.actionVerbZH.isEmpty)
+            XCTAssertFalse(tool.gestureHintEN.isEmpty)
+            XCTAssertFalse(tool.gestureHintZH.isEmpty)
+            XCTAssertFalse(tool.systemImage.isEmpty)
+            XCTAssertGreaterThan(NieNieCatalog.specimens(supporting: tool).count, 0)
+        }
+    }
+
+    func testCatalog_13_ShortNameLengthCapsEN16AndZH6() {
+        for specimen in NieNieCatalog.specimens {
+            XCTAssertFalse(specimen.shortNameEN.isEmpty, "\(specimen.id) shortNameEN empty")
+            XCTAssertFalse(specimen.shortNameZH.isEmpty, "\(specimen.id) shortNameZH empty")
+            XCTAssertLessThanOrEqual(
+                specimen.shortNameEN.count,
+                16,
+                "\(specimen.id) shortNameEN '\(specimen.shortNameEN)' exceeds 16 chars"
+            )
+            XCTAssertLessThanOrEqual(
+                specimen.shortNameZH.count,
+                6,
+                "\(specimen.id) shortNameZH '\(specimen.shortNameZH)' exceeds 6 chars"
+            )
+        }
+    }
+
+    func testCatalog_14_FullNamesAndSubtitlesAreNonEmptyBilingual() {
+        for specimen in NieNieCatalog.specimens {
+            XCTAssertFalse(specimen.nameEN.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            XCTAssertFalse(specimen.nameZH.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            XCTAssertFalse(specimen.subtitleEN.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            XCTAssertFalse(specimen.subtitleZH.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            XCTAssertEqual(specimen.name(isChinese: true), specimen.nameZH)
+            XCTAssertEqual(specimen.name(isChinese: false), specimen.nameEN)
+            XCTAssertEqual(specimen.shortName(isChinese: true), specimen.shortNameZH)
+            XCTAssertEqual(specimen.shortName(isChinese: false), specimen.shortNameEN)
+            XCTAssertEqual(specimen.subtitle(isChinese: true), specimen.subtitleZH)
+            XCTAssertEqual(specimen.subtitle(isChinese: false), specimen.subtitleEN)
+        }
+    }
+
+    func testCatalog_15_ThreeNonEmptyBilingualASMRNotesPerSpecimen() {
+        for specimen in NieNieCatalog.specimens {
+            XCTAssertEqual(specimen.asmrNotesEN.count, 3, "\(specimen.id) must have 3 EN notes")
+            XCTAssertEqual(specimen.asmrNotesZH.count, 3, "\(specimen.id) must have 3 ZH notes")
+            XCTAssertTrue(specimen.asmrNotesEN.allSatisfy { $0.trimmingCharacters(in: .whitespaces).isEmpty == false })
+            XCTAssertTrue(specimen.asmrNotesZH.allSatisfy { $0.trimmingCharacters(in: .whitespaces).isEmpty == false })
+            XCTAssertEqual(specimen.asmrNotes(isChinese: true), specimen.asmrNotesZH)
+            XCTAssertEqual(specimen.asmrNotes(isChinese: false), specimen.asmrNotesEN)
+        }
+    }
+
+    func testCatalog_16_PhysicalParametersWithinDocumentedBounds() {
+        for specimen in NieNieCatalog.specimens {
+            XCTAssertTrue((0.15...0.98).contains(specimen.hardness), "\(specimen.id) hardness out of bounds")
+            XCTAssertTrue((0.15...0.98).contains(specimen.brittleness), "\(specimen.id) brittleness out of bounds")
+            XCTAssertTrue((0.0...1.0).contains(specimen.wetness), "\(specimen.id) wetness out of bounds")
+            XCTAssertTrue((1...36).contains(specimen.popCellCount), "\(specimen.id) popCellCount out of bounds")
+            XCTAssertTrue((4...12).contains(specimen.defaultSliceCount), "\(specimen.id) defaultSliceCount out of bounds")
+            XCTAssertTrue((6...14).contains(specimen.targetCarvingCurls))
+            XCTAssertTrue((3...8).contains(specimen.targetTapStrikes))
+        }
+    }
+
+    func testCatalog_17_SupportedToolsContainsPrimaryWithoutDuplicates() {
+        for specimen in NieNieCatalog.specimens {
+            XCTAssertTrue(specimen.supportedTools.contains(specimen.primaryTool))
+            XCTAssertEqual(Set(specimen.supportedTools).count, specimen.supportedTools.count)
+            XCTAssertGreaterThanOrEqual(specimen.supportedTools.count, 3)
+        }
+    }
+
+    func testCatalog_18_LookupHelpersAndFallbackToFrozenGrape() throws {
+        XCTAssertEqual(NieNieCatalog.defaultSpecimen.id, "frozen_grape")
+        let soap = try XCTUnwrap(NieNieCatalog.specimen(id: "lavender_artisan_soap"))
+        XCTAssertEqual(soap.family, .soapWax)
+        let bySKU = try XCTUnwrap(NieNieCatalog.specimen(forProductID: "com.kzg.nienie.item.lavender_artisan_soap"))
+        XCTAssertEqual(bySKU.id, soap.id)
+        XCTAssertNil(NieNieCatalog.specimen(id: "nonexistent_specimen"))
+        XCTAssertNil(NieNieCatalog.specimen(forProductID: "com.kzg.nienie.item.nonexistent"))
+        XCTAssertEqual(NieNieCatalog.resolvedSpecimen(id: "nonexistent_specimen").id, "frozen_grape")
+    }
+
+    func testCatalog_19_FamilyCountsSumTo34() {
+        let summed = SpecimenFamily.allCases.reduce(0) { partial, family in
+            partial + NieNieCatalog.specimens(in: family).count
+        }
+        XCTAssertEqual(summed, 34)
+    }
+
+    func testCatalog_20_DailyFeaturedCyclesAll34SpecimensAcross34ConsecutiveDays() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        let start = try makeUTCDate(year: 2026, month: 6, day: 1)
+
+        var seenIDs = Set<String>()
+        for offset in 0..<34 {
+            let day = try XCTUnwrap(calendar.date(byAdding: .day, value: offset, to: start))
+            let featured = NieNieCatalog.dailyFeaturedSpecimen(for: day)
+            seenIDs.insert(featured.id)
+        }
+        XCTAssertEqual(seenIDs.count, 34)
+    }
+
+    func testCatalog_21_DailyFeaturedCyclesAll34UniquelyAcrossDec31ToJan1Boundary() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        // Spans Dec 15, 2026 through Jan 17, 2027 (crossing Dec 31 -> Jan 1 cleanly!)
+        let start = try makeUTCDate(year: 2026, month: 12, day: 15)
+
+        var seenIDs = Set<String>()
+        var dec31ID = ""
+        var jan1ID = ""
+        for offset in 0..<34 {
+            let day = try XCTUnwrap(calendar.date(byAdding: .day, value: offset, to: start))
+            let featured = NieNieCatalog.dailyFeaturedSpecimen(for: day)
+            seenIDs.insert(featured.id)
+            if offset == 16 { dec31ID = featured.id } // Dec 31
+            if offset == 17 { jan1ID = featured.id }  // Jan 1
+        }
+        XCTAssertEqual(seenIDs.count, 34)
+        XCTAssertNotEqual(dec31ID, jan1ID)
+    }
+
+    func testCatalog_22_DailyFeaturedRepeatsDeterministicallyEvery34Days() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        let day0 = try makeUTCDate(year: 2026, month: 12, day: 27)
+        let day34 = try XCTUnwrap(calendar.date(byAdding: .day, value: 34, to: day0))
+        let day68 = try XCTUnwrap(calendar.date(byAdding: .day, value: 68, to: day0))
+
+        let first = NieNieCatalog.dailyFeaturedSpecimen(for: day0)
+        XCTAssertEqual(NieNieCatalog.dailyFeaturedSpecimen(for: day34).id, first.id)
+        XCTAssertEqual(NieNieCatalog.dailyFeaturedSpecimen(for: day68).id, first.id)
+    }
+
+    func testCatalog_23_SixteenUniqueAchievementsWithPositiveTargetsAndBilingualCopy() {
+        let all = NieNieAchievement.allCases
+        XCTAssertEqual(all.count, 16)
+        XCTAssertEqual(Set(all.map { $0.id }).count, 16)
+        for achievement in all {
+            XCTAssertGreaterThan(achievement.targetCount, 0)
+            XCTAssertFalse(achievement.titleEN.isEmpty)
+            XCTAssertFalse(achievement.titleZH.isEmpty)
+            XCTAssertFalse(achievement.subtitleEN.isEmpty)
+            XCTAssertFalse(achievement.subtitleZH.isEmpty)
+            XCTAssertFalse(achievement.systemImage.isEmpty)
+            XCTAssertEqual(achievement.title(isChinese: true), achievement.titleZH)
+            XCTAssertEqual(achievement.subtitle(isChinese: false), achievement.subtitleEN)
+        }
+    }
+
+    func testCatalog_24_StudioEnvironmentsAllFourHaveValidMetadata() {
+        XCTAssertEqual(StudioEnvironment.allCases.count, 4)
+        for studio in StudioEnvironment.allCases {
+            XCTAssertFalse(studio.titleEN.isEmpty)
+            XCTAssertFalse(studio.titleZH.isEmpty)
+            XCTAssertFalse(studio.subtitleEN.isEmpty)
+            XCTAssertFalse(studio.subtitleZH.isEmpty)
+            XCTAssertFalse(studio.systemImage.isEmpty)
+            XCTAssertTrue((2800.0...6500.0).contains(studio.keyLightKelvin))
+        }
+    }
+
+    func testCatalog_25_GraphicsQualityTiersHaveExactFPSMSAAAndTextureBudgets() {
+        XCTAssertEqual(GraphicsQualityTier.allCases.count, 3)
+        XCTAssertEqual(GraphicsQualityTier.eco30.preferredFramesPerSecond, 30)
+        XCTAssertEqual(GraphicsQualityTier.eco30.antialiasingSampleCount, 1)
+        XCTAssertEqual(GraphicsQualityTier.eco30.textureResolution, 256)
+        XCTAssertEqual(GraphicsQualityTier.eco30.qualityIndex, 0)
+
+        XCTAssertEqual(GraphicsQualityTier.balanced60.preferredFramesPerSecond, 60)
+        XCTAssertEqual(GraphicsQualityTier.balanced60.antialiasingSampleCount, 2)
+        XCTAssertEqual(GraphicsQualityTier.balanced60.textureResolution, 512)
+        XCTAssertEqual(GraphicsQualityTier.balanced60.qualityIndex, 1)
+
+        XCTAssertEqual(GraphicsQualityTier.studioAA.preferredFramesPerSecond, 60)
+        XCTAssertEqual(GraphicsQualityTier.studioAA.antialiasingSampleCount, 4)
+        XCTAssertEqual(GraphicsQualityTier.studioAA.textureResolution, 512)
+        XCTAssertEqual(GraphicsQualityTier.studioAA.qualityIndex, 2)
+    }
+
+    func testCatalog_26_DefaultChangelogNonEmptyBilingualAndVersion132() throws {
+        let log = NieNieCatalog.defaultChangelog()
+        XCTAssertFalse(log.isEmpty)
+        let first = try XCTUnwrap(log.first)
+        XCTAssertEqual(first.version, "1.32")
+        XCTAssertFalse(first.headlineZH.isEmpty)
+        XCTAssertFalse(first.headlineEN.isEmpty)
+        XCTAssertGreaterThanOrEqual(first.highlightsZH.count, 3)
+        XCTAssertGreaterThanOrEqual(first.highlightsEN.count, 3)
+    }
+
+    func testCatalog_27_EntitlementUnlockQueriesFreeSingleAndAllAccess() throws {
+        let freeItem = try XCTUnwrap(NieNieCatalog.specimen(id: "frozen_grape"))
+        let soap = try XCTUnwrap(NieNieCatalog.specimen(id: "lavender_artisan_soap"))
+        let chalk = try XCTUnwrap(NieNieCatalog.specimen(id: "gym_chalk_block"))
+
+        let starter = NieNieVaultEntitlements.starter
+        XCTAssertTrue(NieNieCatalog.isSpecimenUnlocked(freeItem, entitlements: starter))
+        XCTAssertFalse(NieNieCatalog.isSpecimenUnlocked(soap, entitlements: starter))
+        XCTAssertFalse(NieNieCatalog.isSpecimenUnlocked(chalk, entitlements: starter))
+        XCTAssertEqual(NieNieCatalog.unlockedCount(entitlements: starter), 12)
+
+        let single = NieNieVaultEntitlements(unlockedProductIDs: ["com.kzg.nienie.item.lavender_artisan_soap"])
+        XCTAssertTrue(NieNieCatalog.isSpecimenUnlocked(soap, entitlements: single))
+        XCTAssertFalse(NieNieCatalog.isSpecimenUnlocked(chalk, entitlements: single))
+        XCTAssertEqual(NieNieCatalog.unlockedCount(entitlements: single), 13)
+
+        let vaultAll = NieNieVaultEntitlements(allAccessVaultUnlocked: true)
+        XCTAssertTrue(NieNieCatalog.isSpecimenUnlocked(soap, entitlements: vaultAll))
+        XCTAssertTrue(NieNieCatalog.isSpecimenUnlocked(chalk, entitlements: vaultAll))
+        XCTAssertEqual(NieNieCatalog.unlockedCount(entitlements: vaultAll), 34)
+    }
+
+    func testCatalog_28_MultiCellSpecimensHaveExpectedCellCounts() throws {
+        let bubble = try XCTUnwrap(NieNieCatalog.specimen(id: "tactile_bubble_wrap"))
+        let honeycomb = try XCTUnwrap(NieNieCatalog.specimen(id: "raw_honeycomb"))
+        let berries = try XCTUnwrap(NieNieCatalog.specimen(id: "frozen_blueberry_cluster"))
+        let lotus = try XCTUnwrap(NieNieCatalog.specimen(id: "dried_lotus_pod"))
+        let floam = try XCTUnwrap(NieNieCatalog.specimen(id: "crunchy_floam_slime"))
+
+        XCTAssertTrue(bubble.isMultiCell)
+        XCTAssertEqual(bubble.popCellCount, 25)
+        XCTAssertEqual(honeycomb.popCellCount, 19)
+        XCTAssertEqual(berries.popCellCount, 16)
+        XCTAssertEqual(lotus.popCellCount, 12)
+        XCTAssertEqual(floam.popCellCount, 20)
+    }
+
+    // =========================================================================
+    // MARK: - SECTION B: 6-Tool Tactile Fracture Physics Engine (34 Tests)
+    // =========================================================================
+
+    func testPhysics_01_PinchForceRampsStressMonotonically() {
+        let grape = NieNieCatalog.defaultSpecimen
+        var state = TactileSessionState.fresh(for: grape, tool: .pinchCrush)
+        var previousStress = 0.0
+
+        for _ in 0..<6 {
+            let result = TactilePhysicsEngine.applyPinchForce(
+                state: state,
+                pressureDelta: 0.12,
+                fingerX: -0.25,
+                fingerY: 0.1,
+                specimen: grape
+            )
+            XCTAssertGreaterThan(result.state.stressFraction, previousStress)
+            XCTAssertGreaterThanOrEqual(result.state.fractureProgress, result.state.stressFraction)
+            previousStress = result.state.stressFraction
+            state = result.state
+        }
+    }
+
+    func testPhysics_02_PinchForceEmitsStressTickAcrossEarlyBands() {
+        let grape = NieNieCatalog.defaultSpecimen
+        let state = TactileSessionState.fresh(for: grape, tool: .pinchCrush)
+        let result = TactilePhysicsEngine.applyPinchForce(
+            state: state,
+            pressureDelta: 0.20,
+            fingerX: -0.6,
+            fingerY: 0.0,
+            specimen: grape
+        )
+        XCTAssertTrue(result.events.contains(where: { $0.kind == .stressTick }))
+        XCTAssertEqual(result.state.lastFingerX, -0.6, accuracy: 0.0001)
+    }
+
+    func testPhysics_03_PinchForceTriggersMicroCracksAtAllThreeThresholds() {
+        let grape = NieNieCatalog.defaultSpecimen
+        var state = TactileSessionState.fresh(for: grape, tool: .pinchCrush)
+        var microCrackCount = 0
+
+        for _ in 0..<18 {
+            let result = TactilePhysicsEngine.applyPinchForce(
+                state: state,
+                pressureDelta: 0.06,
+                fingerX: 0.2,
+                fingerY: 0.0,
+                specimen: grape
+            )
+            microCrackCount += result.events.filter { $0.kind == .microCrack }.count
+            state = result.state
+            if state.stressFraction >= 0.80 {
+                break
+            }
+        }
+        XCTAssertEqual(microCrackCount, 3)
+        XCTAssertGreaterThanOrEqual(state.crackCount, 3)
+    }
+
+    func testPhysics_04_PinchForceTriggersMajorCrackAt086Threshold() {
+        let grape = NieNieCatalog.defaultSpecimen
+        var state = TactileSessionState.fresh(for: grape, tool: .pinchCrush)
+        state.stressFraction = 0.80
+        state.fractureProgress = 0.80
+
+        let result = TactilePhysicsEngine.applyPinchForce(
+            state: state,
+            pressureDelta: 0.12,
+            fingerX: 0.4,
+            fingerY: 0.0,
+            specimen: grape
+        )
+        XCTAssertGreaterThanOrEqual(result.state.stressFraction, 0.86)
+        XCTAssertLessThan(result.state.stressFraction, 1.0)
+        XCTAssertTrue(result.events.contains(where: { $0.kind == .majorCrack }))
+    }
+
+    func testPhysics_05_PinchForceShattersAtFullTensionAndActivatesSlowMo() {
+        let grape = NieNieCatalog.defaultSpecimen
+        var state = TactileSessionState.fresh(for: grape, tool: .pinchCrush)
+        var sawShatter = false
+
+        for _ in 0..<20 {
+            let result = TactilePhysicsEngine.applyPinchForce(
+                state: state,
+                pressureDelta: 0.18,
+                fingerX: 0.5,
+                fingerY: -0.2,
+                specimen: grape
+            )
+            if result.events.contains(where: { $0.kind == .shatter }) {
+                sawShatter = true
+            }
+            state = result.state
+            if state.isDestroyed { break }
+        }
+
+        XCTAssertTrue(state.isDestroyed)
+        XCTAssertTrue(sawShatter)
+        XCTAssertEqual(state.stressFraction, 1.0, accuracy: 0.0001)
+        XCTAssertEqual(state.fractureProgress, 1.0, accuracy: 0.0001)
+        XCTAssertEqual(state.slowMoRemainingSeconds, TactilePhysicsEngine.shatterSlowMoSeconds, accuracy: 0.0001)
+        XCTAssertTrue(state.isSlowMoActive)
+    }
+
+    func testPhysics_06_PinchForceHardnessModulatesResistance() throws {
+        let ice = try XCTUnwrap(NieNieCatalog.specimen(id: "crystal_ice_cube"))
+        let foam = try XCTUnwrap(NieNieCatalog.specimen(id: "floral_dry_foam"))
+
+        let iceRes = TactilePhysicsEngine.applyPinchForce(
+            state: .fresh(for: ice, tool: .pinchCrush),
+            pressureDelta: 0.25,
+            fingerX: 0.0,
+            fingerY: 0.0,
+            specimen: ice
+        )
+        let foamRes = TactilePhysicsEngine.applyPinchForce(
+            state: .fresh(for: foam, tool: .pinchCrush),
+            pressureDelta: 0.25,
+            fingerX: 0.0,
+            fingerY: 0.0,
+            specimen: foam
+        )
+
+        XCTAssertLessThan(iceRes.state.stressFraction, foamRes.state.stressFraction)
+    }
+
+    func testPhysics_07_PinchForceNoOpWhenDestroyedOrTrialExpired() {
+        let grape = NieNieCatalog.defaultSpecimen
+        var destroyed = TactileSessionState.fresh(for: grape, tool: .pinchCrush)
+        destroyed.isDestroyed = true
+        let afterDestroyed = TactilePhysicsEngine.applyPinchForce(
+            state: destroyed,
+            pressureDelta: 0.5,
+            fingerX: 0.0,
+            fingerY: 0.0,
+            specimen: grape
+        )
+        XCTAssertTrue(afterDestroyed.events.isEmpty)
+
+        let expired = TactileSessionState.fresh(for: grape, tool: .pinchCrush, trialSecondsRemaining: 0.0)
+        XCTAssertTrue(expired.isTrialExpired)
+        let afterExpired = TactilePhysicsEngine.applyPinchForce(
+            state: expired,
+            pressureDelta: 0.5,
+            fingerX: 0.0,
+            fingerY: 0.0,
+            specimen: grape
+        )
+        XCTAssertTrue(afterExpired.events.isEmpty)
+        XCTAssertEqual(afterExpired.state.stressFraction, 0.0, accuracy: 0.0001)
+    }
+
+    func testPhysics_08_KnifeSliceAdvancesMonotonicallyThroughDefaultSliceCount() throws {
+        let honeycomb = try XCTUnwrap(NieNieCatalog.specimen(id: "raw_honeycomb"))
+        var state = TactileSessionState.fresh(for: honeycomb, tool: .hinokiKnife)
+        var prevSlices = 0
+
+        for _ in 0..<honeycomb.defaultSliceCount {
+            let res = TactilePhysicsEngine.applyKnifeSlice(
+                state: state,
+                strokeProgressDelta: 1.0,
+                fingerX: 0.3,
+                fingerY: 0.0,
+                specimen: honeycomb
+            )
+            XCTAssertGreaterThan(res.state.slicesCompleted, prevSlices)
+            XCTAssertTrue(res.events.contains(where: { $0.kind == .sliceComplete }))
+            prevSlices = res.state.slicesCompleted
+            state = res.state
+        }
+
+        XCTAssertEqual(state.slicesCompleted, honeycomb.defaultSliceCount)
+        XCTAssertTrue(state.isDestroyed)
+        XCTAssertEqual(state.fractureProgress, 1.0, accuracy: 0.0001)
+    }
+
+    func testPhysics_09_KnifeSliceEmitsIntermediateShearTickBeforeCompletion() throws {
+        let cucumber = try XCTUnwrap(NieNieCatalog.specimen(id: "chilled_cucumber"))
+        let initial = TactileSessionState.fresh(for: cucumber, tool: .hinokiKnife)
+        let midStroke = TactilePhysicsEngine.applyKnifeSlice(
+            state: initial,
+            strokeProgressDelta: 0.50,
+            fingerX: -0.4,
+            fingerY: 0.0,
+            specimen: cucumber
+        )
+        XCTAssertEqual(midStroke.state.slicesCompleted, 0)
+        XCTAssertTrue(midStroke.events.contains(where: { $0.kind == .stressTick }))
+    }
+
+    func testPhysics_10_KnifeSliceSweepsStereoPanWhenCentered() throws {
+        let baguette = try XCTUnwrap(NieNieCatalog.specimen(id: "artisan_baguette"))
+        var state = TactileSessionState.fresh(for: baguette, tool: .hinokiKnife)
+        var pans: [Double] = []
+
+        for _ in 0..<baguette.defaultSliceCount {
+            let res = TactilePhysicsEngine.applyKnifeSlice(
+                state: state,
+                strokeProgressDelta: 1.0,
+                fingerX: 0.0,
+                fingerY: 0.0,
+                specimen: baguette
+            )
+            if let sliceEvent = res.events.first(where: { $0.kind == .sliceComplete }) {
+                pans.append(sliceEvent.pan)
+            }
+            state = res.state
+        }
+
+        XCTAssertEqual(pans.count, baguette.defaultSliceCount)
+        let firstPan = try XCTUnwrap(pans.first)
+        let lastPan = try XCTUnwrap(pans.last)
+        XCTAssertLessThan(firstPan, 0.0)
+        XCTAssertGreaterThan(lastPan, 0.0)
+    }
+
+    func testPhysics_11_KnifeSliceTriggersShatterAndSlowMoOnFinalSlice() throws {
+        let apple = try XCTUnwrap(NieNieCatalog.specimen(id: "honeycrisp_apple"))
+        var state = TactileSessionState.fresh(for: apple, tool: .hinokiKnife)
+        var finalEvents: [TactileImpulseEvent] = []
+
+        for _ in 0..<apple.defaultSliceCount {
+            let res = TactilePhysicsEngine.applyKnifeSlice(
+                state: state,
+                strokeProgressDelta: 1.0,
+                fingerX: 0.15,
+                fingerY: 0.0,
+                specimen: apple
+            )
+            finalEvents = res.events
+            state = res.state
+        }
+
+        XCTAssertTrue(state.isDestroyed)
+        XCTAssertTrue(finalEvents.contains(where: { $0.kind == .shatter }))
+        XCTAssertGreaterThan(state.slowMoRemainingSeconds, 0.0)
+    }
+
+    func testPhysics_12_CarvingStrokeAccumulatesTranslucentCurls() throws {
+        let soap = try XCTUnwrap(NieNieCatalog.specimen(id: "lavender_artisan_soap"))
+        var state = TactileSessionState.fresh(for: soap, tool: .carvingBlade)
+
+        for step in 1...4 {
+            let res = TactilePhysicsEngine.applyCarvingStroke(
+                state: state,
+                dragDistance: 1.0,
+                fingerX: -0.3,
+                fingerY: 0.2,
+                specimen: soap
+            )
+            XCTAssertEqual(res.state.shavingsCurled, step)
+            XCTAssertTrue(res.events.contains(where: { $0.kind == .carveCurl }))
+            state = res.state
+        }
+    }
+
+    func testPhysics_13_CarvingStrokeEmitsScrapeTickMidGlide() throws {
+        let wax = try XCTUnwrap(NieNieCatalog.specimen(id: "molten_wax_seal"))
+        let state = TactileSessionState.fresh(for: wax, tool: .carvingBlade)
+        let res = TactilePhysicsEngine.applyCarvingStroke(
+            state: state,
+            dragDistance: 0.55,
+            fingerX: 0.2,
+            fingerY: 0.1,
+            specimen: wax
+        )
+        XCTAssertEqual(res.state.shavingsCurled, 0)
+        XCTAssertTrue(res.events.contains(where: { $0.kind == .stressTick }))
+    }
+
+    func testPhysics_14_CarvingStrokeCompletesAtTargetCarvingCurls() throws {
+        let soap = try XCTUnwrap(NieNieCatalog.specimen(id: "lavender_artisan_soap"))
+        var state = TactileSessionState.fresh(for: soap, tool: .carvingBlade)
+        var sawShatter = false
+
+        for _ in 0..<(soap.targetCarvingCurls + 2) {
+            let res = TactilePhysicsEngine.applyCarvingStroke(
+                state: state,
+                dragDistance: 1.0,
+                fingerX: 0.0,
+                fingerY: 0.0,
+                specimen: soap
+            )
+            if res.events.contains(where: { $0.kind == .shatter }) {
+                sawShatter = true
+            }
+            state = res.state
+            if state.isDestroyed { break }
+        }
+
+        XCTAssertTrue(state.isDestroyed)
+        XCTAssertEqual(state.shavingsCurled, soap.targetCarvingCurls)
+        XCTAssertTrue(sawShatter)
+    }
+
+    func testPhysics_15_BrassTapIncrementsCrackCountAndEmitsBrassTapEvent() throws {
+        let brulee = try XCTUnwrap(NieNieCatalog.specimen(id: "creme_brulee_crust"))
+        let state = TactileSessionState.fresh(for: brulee, tool: .brassSpoon)
+        let res = TactilePhysicsEngine.applyBrassTap(
+            state: state,
+            impactStrength: 0.7,
+            fingerX: 0.25,
+            fingerY: -0.1,
+            specimen: brulee
+        )
+        XCTAssertEqual(res.state.crackCount, 1)
+        XCTAssertTrue(res.events.contains(where: { $0.kind == .brassTap }))
+        XCTAssertGreaterThan(res.state.fractureProgress, 0.0)
+    }
+
+    func testPhysics_16_BrassTapEmitsSpiderwebMicroAndMajorCrackMilestones() throws {
+        let porcelain = try XCTUnwrap(NieNieCatalog.specimen(id: "eggshell_porcelain"))
+        var state = TactileSessionState.fresh(for: porcelain, tool: .brassSpoon)
+        var sawMicro = false
+        var sawMajor = false
+
+        for _ in 0..<10 {
+            let res = TactilePhysicsEngine.applyBrassTap(
+                state: state,
+                impactStrength: 0.55,
+                fingerX: 0.0,
+                fingerY: 0.0,
+                specimen: porcelain
+            )
+            if res.events.contains(where: { $0.kind == .microCrack }) { sawMicro = true }
+            if res.events.contains(where: { $0.kind == .majorCrack }) { sawMajor = true }
+            state = res.state
+            if state.isDestroyed { break }
+        }
+
+        XCTAssertTrue(sawMicro)
+        XCTAssertTrue(sawMajor)
+        XCTAssertTrue(state.isDestroyed)
+    }
+
+    func testPhysics_17_BrassTapBreaksBrittleShellAndActivatesSlowMo() throws {
+        let tanghulu = try XCTUnwrap(NieNieCatalog.specimen(id: "candied_hawthorn"))
+        var state = TactileSessionState.fresh(for: tanghulu, tool: .brassSpoon)
+        var sawShatter = false
+
+        for _ in 0..<10 {
+            let res = TactilePhysicsEngine.applyBrassTap(
+                state: state,
+                impactStrength: 0.9,
+                fingerX: -0.3,
+                fingerY: 0.0,
+                specimen: tanghulu
+            )
+            if res.events.contains(where: { $0.kind == .shatter }) { sawShatter = true }
+            state = res.state
+            if state.isDestroyed { break }
+        }
+
+        XCTAssertTrue(state.isDestroyed)
+        XCTAssertTrue(sawShatter)
+        XCTAssertEqual(state.slowMoRemainingSeconds, TactilePhysicsEngine.shatterSlowMoSeconds, accuracy: 0.0001)
+    }
+
+    func testPhysics_18_RollerSweepEmitsWaveCompressionCrackles() throws {
+        let salt = try XCTUnwrap(NieNieCatalog.specimen(id: "flaky_sea_salt"))
+        let state = TactileSessionState.fresh(for: salt, tool: .walnutRoller)
+        let res = TactilePhysicsEngine.applyRollerSweep(
+            state: state,
+            sweepDelta: 0.30,
+            fingerX: -0.5,
+            fingerY: 0.0,
+            specimen: salt
+        )
+        XCTAssertTrue(res.events.contains(where: { $0.kind == .rollerCrush }))
+        XCTAssertGreaterThan(res.state.crackCount, 0)
+        XCTAssertGreaterThan(res.state.fractureProgress, 0.0)
+    }
+
+    func testPhysics_19_RollerSweepPopsMultiCellSpecimenUnderWaveFront() throws {
+        let bubble = try XCTUnwrap(NieNieCatalog.specimen(id: "tactile_bubble_wrap"))
+        let state = TactileSessionState.fresh(for: bubble, tool: .walnutRoller)
+        let res = TactilePhysicsEngine.applyRollerSweep(
+            state: state,
+            sweepDelta: 0.35,
+            fingerX: 0.0,
+            fingerY: 0.0,
+            specimen: bubble
+        )
+        XCTAssertGreaterThan(res.state.cellsPopped, 0)
+        XCTAssertEqual(res.state.poppedMask.filter { $0 }.count, res.state.cellsPopped)
+    }
+
+    func testPhysics_20_RollerSweepDestroysAtFullWaveCompletion() throws {
+        let leaf = try XCTUnwrap(NieNieCatalog.specimen(id: "autumn_maple_leaf"))
+        var state = TactileSessionState.fresh(for: leaf, tool: .walnutRoller)
+        var sawShatter = false
+
+        for _ in 0..<8 {
+            let res = TactilePhysicsEngine.applyRollerSweep(
+                state: state,
+                sweepDelta: 0.25,
+                fingerX: 0.4,
+                fingerY: 0.0,
+                specimen: leaf
+            )
+            if res.events.contains(where: { $0.kind == .shatter }) { sawShatter = true }
+            state = res.state
+            if state.isDestroyed { break }
+        }
+
+        XCTAssertTrue(state.isDestroyed)
+        XCTAssertTrue(sawShatter)
+        XCTAssertEqual(state.fractureProgress, 1.0, accuracy: 0.0001)
+    }
+
+    func testPhysics_21_CellPopTogglesPoppedMaskAndIncrementsCounter() throws {
+        let bubble = try XCTUnwrap(NieNieCatalog.specimen(id: "tactile_bubble_wrap"))
+        let state = TactileSessionState.fresh(for: bubble, tool: .burstPop)
+        XCTAssertEqual(state.poppedMask.count, 25)
+
+        let res = TactilePhysicsEngine.applyCellPop(
+            state: state,
+            cellIndex: 7,
+            fingerX: 0.0,
+            fingerY: 0.0,
+            specimen: bubble
+        )
+        XCTAssertTrue(res.state.poppedMask[7])
+        XCTAssertEqual(res.state.cellsPopped, 1)
+        XCTAssertTrue(res.events.contains(where: { $0.kind == .cellPop }))
+    }
+
+    func testPhysics_22_CellPopIgnoresAlreadyPoppedCell() throws {
+        let bubble = try XCTUnwrap(NieNieCatalog.specimen(id: "tactile_bubble_wrap"))
+        let first = TactilePhysicsEngine.applyCellPop(
+            state: .fresh(for: bubble, tool: .burstPop),
+            cellIndex: 3,
+            fingerX: 0.0,
+            fingerY: 0.0,
+            specimen: bubble
+        )
+        let second = TactilePhysicsEngine.applyCellPop(
+            state: first.state,
+            cellIndex: 3,
+            fingerX: 0.0,
+            fingerY: 0.0,
+            specimen: bubble
+        )
+        XCTAssertTrue(second.events.isEmpty)
+        XCTAssertEqual(second.state.cellsPopped, 1)
+    }
+
+    func testPhysics_23_CellPopOutOfBoundsIndicesAreSafeNoOps() throws {
+        let bubble = try XCTUnwrap(NieNieCatalog.specimen(id: "tactile_bubble_wrap"))
+        let state = TactileSessionState.fresh(for: bubble, tool: .burstPop)
+
+        for badIndex in [-100, -1, 25, 26, 999] {
+            let res = TactilePhysicsEngine.applyCellPop(
+                state: state,
+                cellIndex: badIndex,
+                fingerX: 0.0,
+                fingerY: 0.0,
+                specimen: bubble
+            )
+            XCTAssertTrue(res.events.isEmpty)
+            XCTAssertEqual(res.state.cellsPopped, 0)
+        }
+    }
+
+    func testPhysics_24_CellPopCompletesWhenAll25CellsPopped() throws {
+        let bubble = try XCTUnwrap(NieNieCatalog.specimen(id: "tactile_bubble_wrap"))
+        var state = TactileSessionState.fresh(for: bubble, tool: .burstPop)
+        var lastEvents: [TactileImpulseEvent] = []
+
+        for idx in 0..<bubble.popCellCount {
+            let res = TactilePhysicsEngine.applyCellPop(
+                state: state,
+                cellIndex: idx,
+                fingerX: 0.0,
+                fingerY: 0.0,
+                specimen: bubble
+            )
+            lastEvents = res.events
+            state = res.state
+        }
+
+        XCTAssertEqual(state.cellsPopped, 25)
+        XCTAssertTrue(state.poppedMask.allSatisfy { $0 })
+        XCTAssertTrue(state.isDestroyed)
+        XCTAssertTrue(lastEvents.contains(where: { $0.kind == .shatter }))
+    }
+
+    func testPhysics_25_CellPopSingleCellSpecimenEscalatesToShatterIn4Bursts() {
+        let grape = NieNieCatalog.defaultSpecimen
+        var state = TactileSessionState.fresh(for: grape, tool: .burstPop)
+
+        for _ in 0..<4 {
+            let res = TactilePhysicsEngine.applyCellPop(
+                state: state,
+                cellIndex: 0,
+                fingerX: 0.2,
+                fingerY: 0.0,
+                specimen: grape
+            )
+            state = res.state
+        }
+
+        XCTAssertTrue(state.isDestroyed)
+        XCTAssertEqual(state.cellsPopped, 1)
+    }
+
+    func testPhysics_26_CellPopGridPanSpansLeftToRight() throws {
+        let bubble = try XCTUnwrap(NieNieCatalog.specimen(id: "tactile_bubble_wrap"))
+        let base = TactileSessionState.fresh(for: bubble, tool: .burstPop)
+
+        let leftCell = TactilePhysicsEngine.applyCellPop(state: base, cellIndex: 0, fingerX: 0.0, fingerY: 0.0, specimen: bubble)
+        let rightCell = TactilePhysicsEngine.applyCellPop(state: base, cellIndex: 4, fingerX: 0.0, fingerY: 0.0, specimen: bubble)
+
+        let leftPan = try XCTUnwrap(leftCell.events.first?.pan)
+        let rightPan = try XCTUnwrap(rightCell.events.first?.pan)
+        XCTAssertLessThan(leftPan, -0.5)
+        XCTAssertGreaterThan(rightPan, 0.5)
+    }
+
+    func testPhysics_27_StepFrameDecaysSlowMoRemainingSecondsToZero() {
+        let grape = NieNieCatalog.defaultSpecimen
+        var state = TactileSessionState.fresh(for: grape, tool: .pinchCrush)
+        state.isDestroyed = true
+        state.slowMoRemainingSeconds = 0.50
+
+        state = TactilePhysicsEngine.stepFrame(state: state, dt: 0.20, specimen: grape)
+        XCTAssertEqual(state.slowMoRemainingSeconds, 0.30, accuracy: 0.001)
+        XCTAssertTrue(state.isSlowMoActive)
+
+        for _ in 0..<3 {
+            state = TactilePhysicsEngine.stepFrame(state: state, dt: 0.15, specimen: grape)
+        }
+        XCTAssertEqual(state.slowMoRemainingSeconds, 0.0, accuracy: 0.0001)
+        XCTAssertFalse(state.isSlowMoActive)
+    }
+
+    func testPhysics_28_StepFrameCountsDown5SecondTrialToExpiry() throws {
+        let soap = try XCTUnwrap(NieNieCatalog.specimen(id: "lavender_artisan_soap"))
+        var state = TactileSessionState.fresh(
+            for: soap,
+            tool: .carvingBlade,
+            trialSecondsRemaining: TactilePhysicsEngine.proTrialPreviewSeconds
+        )
+        XCTAssertTrue(state.isTrialPreviewActive)
+        XCTAssertFalse(state.isTrialExpired)
+
+        // 25 steps * 0.20s = 5.0s
+        for _ in 0..<25 {
+            state = TactilePhysicsEngine.stepFrame(state: state, dt: 0.20, specimen: soap)
+        }
+
+        XCTAssertTrue(state.isTrialExpired)
+        XCTAssertEqual(state.trialSecondsRemaining ?? -1.0, 0.0, accuracy: 0.0001)
+    }
+
+    func testPhysics_29_StepFrameElasticRelaxationAppliesToCompliantOnly() throws {
+        let floam = try XCTUnwrap(NieNieCatalog.specimen(id: "crunchy_floam_slime"))
+        let ice = try XCTUnwrap(NieNieCatalog.specimen(id: "crystal_ice_cube"))
+
+        var floamState = TactileSessionState.fresh(for: floam, tool: .pinchCrush)
+        floamState.stressFraction = 0.60
+        floamState.fractureProgress = 0.20
+        let relaxedFloam = TactilePhysicsEngine.stepFrame(state: floamState, dt: 0.25, specimen: floam)
+        XCTAssertLessThan(relaxedFloam.stressFraction, 0.60)
+
+        var iceState = TactileSessionState.fresh(for: ice, tool: .pinchCrush)
+        iceState.stressFraction = 0.60
+        iceState.fractureProgress = 0.20
+        let steppedIce = TactilePhysicsEngine.stepFrame(state: iceState, dt: 0.25, specimen: ice)
+        XCTAssertEqual(steppedIce.stressFraction, 0.60, accuracy: 0.0001)
+    }
+
+    func testPhysics_30_StepFrameResilientToNaNInfinityAndNegativeDT() {
+        let grape = NieNieCatalog.defaultSpecimen
+        let initial = TactileSessionState.fresh(for: grape, tool: .pinchCrush)
+
+        for badDT in [Double.nan, Double.infinity, -Double.infinity, -1.0, 0.0] {
+            let next = TactilePhysicsEngine.stepFrame(state: initial, dt: badDT, specimen: grape)
+            XCTAssertEqual(next.elapsedSeconds, 0.0, accuracy: 0.0001)
+            XCTAssertTrue(next.stressFraction.isFinite)
+            XCTAssertTrue(next.fractureProgress.isFinite)
+            XCTAssertTrue(next.peakDecibelNorm.isFinite)
+        }
+    }
+
+    func testPhysics_31_AllSixToolsResilientToNaNAndInfinityInputs() {
+        let grape = NieNieCatalog.defaultSpecimen
+        let base = TactileSessionState.fresh(for: grape, tool: .pinchCrush)
+
+        let r1 = TactilePhysicsEngine.applyPinchForce(state: base, pressureDelta: .nan, fingerX: .infinity, fingerY: -.infinity, specimen: grape)
+        let r2 = TactilePhysicsEngine.applyKnifeSlice(state: base, strokeProgressDelta: .infinity, fingerX: .nan, fingerY: .nan, specimen: grape)
+        let r3 = TactilePhysicsEngine.applyCarvingStroke(state: base, dragDistance: -.infinity, fingerX: .nan, fingerY: .infinity, specimen: grape)
+        let r4 = TactilePhysicsEngine.applyBrassTap(state: base, impactStrength: .nan, fingerX: .nan, fingerY: .nan, specimen: grape)
+        let r5 = TactilePhysicsEngine.applyRollerSweep(state: base, sweepDelta: .nan, fingerX: .infinity, fingerY: .nan, specimen: grape)
+        let r6 = TactilePhysicsEngine.applyCellPop(state: base, cellIndex: 0, fingerX: .nan, fingerY: .infinity, specimen: grape)
+
+        for state in [r1.state, r2.state, r3.state, r4.state, r5.state, r6.state] {
+            XCTAssertTrue(state.stressFraction.isFinite)
+            XCTAssertTrue(state.fractureProgress.isFinite)
+            XCTAssertTrue(state.lastFingerX.isFinite)
+            XCTAssertTrue(state.lastFingerY.isFinite)
+            XCTAssertTrue((0...100).contains(state.tingleScore))
+        }
+    }
+
+    func testPhysics_32_ComputeTingleScoreZeroWhenIdleAndClamped0To100() {
+        let grape = NieNieCatalog.defaultSpecimen
+        let idle = TactileSessionState.fresh(for: grape, tool: .pinchCrush)
+        XCTAssertEqual(TactilePhysicsEngine.computeTingleScore(state: idle, specimen: grape), 0)
+
+        var maxed = idle
+        maxed.fractureProgress = 1.0
+        maxed.stressFraction = 1.0
+        maxed.isDestroyed = true
+        maxed.comboCount = 99
+        maxed.crackCount = 50
+        maxed.slicesCompleted = 20
+        maxed.peakDecibelNorm = 1.0
+        maxed.lastFingerX = 1.0
+        let score = TactilePhysicsEngine.computeTingleScore(state: maxed, specimen: grape)
+        XCTAssertTrue((80...100).contains(score))
+    }
+
+    func testPhysics_33_VisualCrackBucketMatchesAllFiveStages0Through4() {
+        var state = TactileSessionState.fresh(for: NieNieCatalog.defaultSpecimen)
+        state.stressFraction = 0.00
+        XCTAssertEqual(state.visualCrackBucket, 0)
+        state.stressFraction = 0.16
+        XCTAssertEqual(state.visualCrackBucket, 1)
+        state.stressFraction = 0.40
+        XCTAssertEqual(state.visualCrackBucket, 2)
+        state.stressFraction = 0.65
+        XCTAssertEqual(state.visualCrackBucket, 3)
+        state.stressFraction = 0.88
+        XCTAssertEqual(state.visualCrackBucket, 4)
+
+        state.stressFraction = 0.0
+        state.isDestroyed = true
+        XCTAssertEqual(state.visualCrackBucket, 4)
+    }
+
+    func testPhysics_34_FormattersAndNumericHygieneHelpers() {
+        XCTAssertEqual(TactilePhysicsEngine.finite(.nan, fallback: 2.5), 2.5, accuracy: 0.0001)
+        XCTAssertEqual(TactilePhysicsEngine.finite(.infinity, fallback: 1.0), 1.0, accuracy: 0.0001)
+        XCTAssertEqual(TactilePhysicsEngine.clamped(5.0, min: 0.0, max: 1.0), 1.0, accuracy: 0.0001)
+        XCTAssertEqual(TactilePhysicsEngine.clamped(.nan, min: 0.0, max: 1.0, fallback: 0.5), 0.5, accuracy: 0.0001)
+        XCTAssertEqual(TactilePhysicsEngine.formatDuration(0.0), "0:00")
+        XCTAssertEqual(TactilePhysicsEngine.formatDuration(65.9), "1:05")
+        XCTAssertEqual(TactilePhysicsEngine.formatDuration(.nan), "0:00")
+        XCTAssertEqual(TactilePhysicsEngine.formatScore(150), "100")
+        XCTAssertEqual(TactilePhysicsEngine.formatScore(-5), "0")
+        XCTAssertEqual(TactilePhysicsEngine.formatPriceUSD(0.99), "$0.99")
+        XCTAssertEqual(TactilePhysicsEngine.formatPriceUSD(4.99), "$4.99")
+    }
+
+    // =========================================================================
+    // MARK: - SECTION C: Binaural Stereo ASMR DSP & Procedural PBR (25 Tests)
+    // =========================================================================
+
+    func testAudio_01_OfflineInitDoesNotStartHardwareEngine() {
+        let engine = BinauralASMREngine(autoStart: false, allowHardwareOutput: false)
+        XCTAssertFalse(engine.isRunning)
+        engine.start()
+        XCTAssertFalse(engine.isRunning)
+    }
+
+    func testAudio_02_All12AcousticProfilesProduceFiniteNonSilentOfflineAudio() {
+        for profile in AcousticProfile.allCases {
+            let settings = NieNieAudioSettings(
+                asmrVolume: 0.95,
+                roomAmbienceVolume: 0.0,
+                binauralWidth: 0.90,
+                earProximityBoost: 0.70,
+                mixWithOtherAudio: true,
+                muted: false
+            )
+            let engine = BinauralASMREngine(
+                initialStudio: .midnightSlate,
+                initialSettings: settings,
+                autoStart: false,
+                allowHardwareOutput: false
+            )
+            let impulse = TactileImpulseEvent(
+                kind: .shatter,
+                intensity: 0.92,
+                pan: 0.0,
+                pitchOffset: 0.0,
+                shardSpawnCount: 16,
+                dustBurstCount: 14
+            )
+            engine.triggerEvent(impulse, profile: profile, hardness: 0.72, wetness: 0.45)
+            let rendered = engine.renderOfflineFrames(2048)
+
+            XCTAssertEqual(rendered.left.count, 2048)
+            XCTAssertEqual(rendered.right.count, 2048)
+            XCTAssertTrue(allFinite(rendered.left), "Non-finite left sample for \(profile.rawValue)")
+            XCTAssertTrue(allFinite(rendered.right), "Non-finite right sample for \(profile.rawValue)")
+            XCTAssertGreaterThan(rms(rendered.left), 0.0005, "Silent left channel for \(profile.rawValue)")
+            XCTAssertGreaterThan(rms(rendered.right), 0.0005, "Silent right channel for \(profile.rawValue)")
+        }
+    }
+
+    func testAudio_03_TrueBinauralStereoLeftPanProducesHigherLeftRMSThanRight() {
+        let settings = NieNieAudioSettings(
+            asmrVolume: 0.95,
+            roomAmbienceVolume: 0.0,
+            binauralWidth: 1.0,
+            earProximityBoost: 0.80,
+            mixWithOtherAudio: true,
+            muted: false
+        )
+        let engine = BinauralASMREngine(
+            initialStudio: .velvetBooth,
+            initialSettings: settings,
+            autoStart: false,
+            allowHardwareOutput: false
+        )
+        let leftEvent = TactileImpulseEvent(
+            kind: .brassTap,
+            intensity: 0.90,
+            pan: -1.0,
+            pitchOffset: 0.0,
+            shardSpawnCount: 4,
+            dustBurstCount: 4
+        )
+        engine.triggerEvent(leftEvent, profile: .crystalIce, hardness: 0.90, wetness: 0.30)
+        let rendered = engine.renderOfflineFrames(2048)
+
+        let leftEnergy = rms(rendered.left)
+        let rightEnergy = rms(rendered.right)
+        XCTAssertTrue(allFinite(rendered.left) && allFinite(rendered.right))
+        XCTAssertGreaterThan(leftEnergy, 0.001)
+        XCTAssertGreaterThan(leftEnergy, rightEnergy * 1.25, "Expected left RMS (\(leftEnergy)) > right RMS (\(rightEnergy)) at pan = -1.0")
+    }
+
+    func testAudio_04_TrueBinauralStereoRightPanProducesHigherRightRMSThanLeft() {
+        let settings = NieNieAudioSettings(
+            asmrVolume: 0.95,
+            roomAmbienceVolume: 0.0,
+            binauralWidth: 1.0,
+            earProximityBoost: 0.80,
+            mixWithOtherAudio: true,
+            muted: false
+        )
+        let engine = BinauralASMREngine(
+            initialStudio: .velvetBooth,
+            initialSettings: settings,
+            autoStart: false,
+            allowHardwareOutput: false
+        )
+        let rightEvent = TactileImpulseEvent(
+            kind: .brassTap,
+            intensity: 0.90,
+            pan: 1.0,
+            pitchOffset: 0.0,
+            shardSpawnCount: 4,
+            dustBurstCount: 4
+        )
+        engine.triggerEvent(rightEvent, profile: .crystalIce, hardness: 0.90, wetness: 0.30)
+        let rendered = engine.renderOfflineFrames(2048)
+
+        let leftEnergy = rms(rendered.left)
+        let rightEnergy = rms(rendered.right)
+        XCTAssertTrue(allFinite(rendered.left) && allFinite(rendered.right))
+        XCTAssertGreaterThan(rightEnergy, 0.001)
+        XCTAssertGreaterThan(rightEnergy, leftEnergy * 1.25, "Expected right RMS (\(rightEnergy)) > left RMS (\(leftEnergy)) at pan = +1.0")
+    }
+
+    func testAudio_05_CenterPanProducesBalancedNonSilentStereo() {
+        let settings = NieNieAudioSettings(
+            asmrVolume: 0.90,
+            roomAmbienceVolume: 0.0,
+            binauralWidth: 0.92,
+            earProximityBoost: 0.72,
+            mixWithOtherAudio: true,
+            muted: false
+        )
+        let engine = BinauralASMREngine(initialSettings: settings, autoStart: false, allowHardwareOutput: false)
+        let centerEvent = TactileImpulseEvent(kind: .cellPop, intensity: 0.85, pan: 0.0, pitchOffset: 0.0, shardSpawnCount: 2, dustBurstCount: 2)
+        engine.triggerEvent(centerEvent, profile: .bubblePop, hardness: 0.3, wetness: 0.0)
+        let rendered = engine.renderOfflineFrames(2048)
+
+        let leftEnergy = rms(rendered.left)
+        let rightEnergy = rms(rendered.right)
+        XCTAssertGreaterThan(leftEnergy, 0.001)
+        XCTAssertGreaterThan(rightEnergy, 0.001)
+        let ratio = max(leftEnergy, rightEnergy) / max(0.00001, min(leftEnergy, rightEnergy))
+        XCTAssertLessThan(ratio, 1.45)
+    }
+
+    func testAudio_06_MuteSilencesLeftAndRightChannelsCompletely() {
+        let engine = BinauralASMREngine(autoStart: false, allowHardwareOutput: false)
+        engine.setMuted(true)
+        engine.triggerEvent(
+            TactileImpulseEvent(kind: .shatter, intensity: 1.0, pan: 0.0, shardSpawnCount: 16, dustBurstCount: 16),
+            profile: .sugarGlass,
+            hardness: 0.85,
+            wetness: 0.2
+        )
+        let rendered = engine.renderOfflineFrames(2048)
+        XCTAssertEqual(maxAbs(rendered.left), 0.0, accuracy: 0.000001)
+        XCTAssertEqual(maxAbs(rendered.right), 0.0, accuracy: 0.000001)
+
+        let snapshot = engine.currentSpectrumSnapshot()
+        XCTAssertTrue(snapshot.isMuted)
+        XCTAssertEqual(snapshot.leftLevel, 0.0, accuracy: 0.000001)
+        XCTAssertEqual(snapshot.rightLevel, 0.0, accuracy: 0.000001)
+        XCTAssertTrue(snapshot.bands.allSatisfy { $0 == 0.0 })
+    }
+
+    func testAudio_07_UnmuteRestoresNonSilentOutput() {
+        let engine = BinauralASMREngine(autoStart: false, allowHardwareOutput: false)
+        engine.setMuted(true)
+        _ = engine.renderOfflineFrames(512)
+        engine.setMuted(false)
+        engine.triggerEvent(
+            TactileImpulseEvent(kind: .majorCrack, intensity: 0.9, pan: -0.3, shardSpawnCount: 8, dustBurstCount: 8),
+            profile: .frozenFruit,
+            hardness: 0.74,
+            wetness: 0.72
+        )
+        let rendered = engine.renderOfflineFrames(2048)
+        XCTAssertGreaterThan(rms(rendered.left), 0.0005)
+        XCTAssertFalse(engine.currentSpectrumSnapshot().isMuted)
+    }
+
+    func testAudio_08_ContinuousFrictionRendersFiniteNonSilentStereoOutput() {
+        let settings = NieNieAudioSettings(
+            asmrVolume: 0.95,
+            roomAmbienceVolume: 0.0,
+            binauralWidth: 1.0,
+            earProximityBoost: 0.75,
+            mixWithOtherAudio: true,
+            muted: false
+        )
+        let engine = BinauralASMREngine(initialSettings: settings, autoStart: false, allowHardwareOutput: false)
+        engine.updateContinuousFriction(
+            active: true,
+            velocity: 0.85,
+            pan: -0.8,
+            profile: .soapCarving,
+            tool: .carvingBlade
+        )
+        let activeRender = engine.renderOfflineFrames(2048)
+        XCTAssertTrue(allFinite(activeRender.left) && allFinite(activeRender.right))
+        XCTAssertGreaterThan(rms(activeRender.left), 0.0005)
+        XCTAssertGreaterThan(rms(activeRender.left), rms(activeRender.right))
+
+        engine.stopContinuousFriction()
+        _ = engine.renderOfflineFrames(4096)
+        let cooled = engine.renderOfflineFrames(2048)
+        XCTAssertLessThan(rms(cooled.left), rms(activeRender.left))
+    }
+
+    func testAudio_09_CurrentSpectrumSnapshotReturns24FiniteUnitBands() {
+        let engine = BinauralASMREngine(autoStart: false, allowHardwareOutput: false)
+        engine.triggerEvent(
+            TactileImpulseEvent(kind: .shatter, intensity: 0.95, pan: 0.4, shardSpawnCount: 16, dustBurstCount: 12),
+            profile: .crystalIce,
+            hardness: 0.92,
+            wetness: 0.45
+        )
+        _ = engine.renderOfflineFrames(2048)
+        let snapshot = engine.currentSpectrumSnapshot()
+
+        XCTAssertEqual(snapshot.bands.count, 24)
+        for band in snapshot.bands {
+            XCTAssertTrue(band.isFinite)
+            XCTAssertTrue((0.0...1.0).contains(band))
+        }
+        XCTAssertTrue(snapshot.leftLevel.isFinite && (0.0...1.0).contains(snapshot.leftLevel))
+        XCTAssertTrue(snapshot.rightLevel.isFinite && (0.0...1.0).contains(snapshot.rightLevel))
+        XCTAssertTrue(snapshot.peakFrequencyHz.isFinite && snapshot.peakFrequencyHz >= 0.0)
+        XCTAssertTrue(snapshot.activePan.isFinite && (-1.0...1.0).contains(snapshot.activePan))
+    }
+
+    func testAudio_10_AllNineImpulseEventKindsRenderFiniteNonSilentAudio() {
+        for kind in TactileImpulseEvent.Kind.allCases {
+            let settings = NieNieAudioSettings(
+                asmrVolume: 0.95,
+                roomAmbienceVolume: 0.0,
+                binauralWidth: 0.9,
+                earProximityBoost: 0.7,
+                mixWithOtherAudio: true,
+                muted: false
+            )
+            let engine = BinauralASMREngine(initialSettings: settings, autoStart: false, allowHardwareOutput: false)
+            let evt = TactileImpulseEvent(kind: kind, intensity: 0.85, pan: 0.0, shardSpawnCount: 6, dustBurstCount: 6)
+            engine.triggerEvent(evt, profile: .frozenFruit, hardness: 0.7, wetness: 0.5)
+            let out = engine.renderOfflineFrames(2048)
+            XCTAssertTrue(allFinite(out.left) && allFinite(out.right))
+            XCTAssertGreaterThan(rms(out.left) + rms(out.right), 0.0002, "Event kind \(kind.rawValue) was silent")
+        }
+    }
+
+    func testAudio_11_AllFourStudioEnvironmentsRenderAmbienceCleanly() {
+        for studio in StudioEnvironment.allCases {
+            let settings = NieNieAudioSettings(
+                asmrVolume: 0.0,
+                roomAmbienceVolume: 0.85,
+                binauralWidth: 0.9,
+                earProximityBoost: 0.5,
+                mixWithOtherAudio: true,
+                muted: false
+            )
+            let engine = BinauralASMREngine(initialStudio: studio, initialSettings: settings, autoStart: false, allowHardwareOutput: false)
+            engine.setStudio(studio)
+            XCTAssertEqual(engine.currentStudio, studio)
+            let out = engine.renderOfflineFrames(2048)
+            XCTAssertTrue(allFinite(out.left) && allFinite(out.right))
+            XCTAssertGreaterThan(rms(out.left) + rms(out.right), 0.00001)
+        }
+    }
+
+    func testAudio_12_UnlockChimeRendersFiniteNonSilentStereoAudio() {
+        let settings = NieNieAudioSettings(asmrVolume: 0.95, roomAmbienceVolume: 0.0, muted: false)
+        let engine = BinauralASMREngine(initialSettings: settings, autoStart: false, allowHardwareOutput: false)
+        engine.triggerUnlockChime()
+        let out = engine.renderOfflineFrames(2048)
+        XCTAssertTrue(allFinite(out.left) && allFinite(out.right))
+        XCTAssertGreaterThan(rms(out.left), 0.0005)
+        XCTAssertGreaterThan(rms(out.right), 0.0005)
+    }
+
+    func testAudio_13_SettingsSanitizationClampsOutOfRangeAndNaN() {
+        let engine = BinauralASMREngine(autoStart: false, allowHardwareOutput: false)
+        engine.setASMRVolume(.nan)
+        engine.setRoomAmbienceVolume(.infinity)
+        engine.setBinauralWidth(4.5)
+        engine.setEarProximityBoost(-2.0)
+        engine.setMixWithOthers(false)
+
+        XCTAssertEqual(engine.asmrVolume, 0.90, accuracy: 0.0001)
+        XCTAssertEqual(engine.roomAmbienceVolume, 0.35, accuracy: 0.0001)
+        XCTAssertEqual(engine.binauralWidth, 1.0, accuracy: 0.0001)
+        XCTAssertEqual(engine.earProximityBoost, 0.0, accuracy: 0.0001)
+        XCTAssertFalse(engine.mixWithOthers)
+    }
+
+    func testAudio_14_ZeroFrameOfflineRenderReturnsEmptyBuffers() {
+        let engine = BinauralASMREngine(autoStart: false, allowHardwareOutput: false)
+        let zero = engine.renderOfflineFrames(0)
+        XCTAssertTrue(zero.left.isEmpty)
+        XCTAssertTrue(zero.right.isEmpty)
+        let neg = engine.renderOfflineFrames(-10)
+        XCTAssertTrue(neg.left.isEmpty)
+        XCTAssertTrue(neg.right.isEmpty)
+    }
+
+    func testAudio_15_PauseResumeStopLifecycleSafeOffline() {
+        let engine = BinauralASMREngine(autoStart: false, allowHardwareOutput: false)
+        engine.pauseForBackground()
+        engine.resumeIfNeeded()
+        engine.stop()
+        XCTAssertFalse(engine.isRunning)
+    }
+
+    func testPBR_16_Eco30GeneratesValid256x256TextureSet() {
+        ProceduralASMRTextures.clearCache()
+        let set = ProceduralASMRTextures.textureSet(for: .midnightSlate, quality: GraphicsQualityTier.eco30.qualityIndex)
+        XCTAssertEqual(set.resolution, 256)
+        XCTAssertEqual(set.diffuse.cgImage?.width, 256)
+        XCTAssertEqual(set.diffuse.cgImage?.height, 256)
+        XCTAssertEqual(set.normal.cgImage?.width, 256)
+        XCTAssertEqual(set.roughness.cgImage?.width, 256)
+    }
+
+    func testPBR_17_Balanced60GeneratesValid512x512TextureSet() {
+        ProceduralASMRTextures.clearCache()
+        let set = ProceduralASMRTextures.textureSet(for: .carraraMarble, quality: GraphicsQualityTier.balanced60.qualityIndex)
+        XCTAssertEqual(set.resolution, 512)
+        XCTAssertEqual(set.diffuse.cgImage?.width, 512)
+        XCTAssertEqual(set.diffuse.cgImage?.height, 512)
+        XCTAssertEqual(set.normal.cgImage?.width, 512)
+        XCTAssertEqual(set.roughness.cgImage?.width, 512)
+    }
+
+    func testPBR_18_AllFourStudioSurfaceMaterialsSynthesizeValidPBR() {
+        ProceduralASMRTextures.clearCache()
+        for studio in StudioEnvironment.allCases {
+            let mat = ProceduralASMRTextures.makeStudioSurfaceMaterial(for: studio, quality: 0)
+            XCTAssertEqual(mat.lightingModel, .physicallyBased)
+            XCTAssertNotNil(mat.diffuse.contents as? UIImage)
+            XCTAssertNotNil(mat.normal.contents as? UIImage)
+            XCTAssertNotNil(mat.roughness.contents as? UIImage)
+        }
+    }
+
+    func testPBR_19_AllSixToolMaterialsSynthesizeValidPBR() {
+        ProceduralASMRTextures.clearCache()
+        for tool in TactileTool.allCases {
+            let mat = ProceduralASMRTextures.makeToolMaterial(for: tool, quality: 0)
+            XCTAssertEqual(mat.lightingModel, .physicallyBased)
+            XCTAssertNotNil(mat.diffuse.contents as? UIImage)
+            XCTAssertNotNil(mat.normal.contents as? UIImage)
+            XCTAssertNotNil(mat.roughness.contents as? UIImage)
+        }
+    }
+
+    func testPBR_20_SpecimenCrackBuckets0Through4CacheFiveDistinctSets() {
+        ProceduralASMRTextures.clearCache()
+        let grape = NieNieCatalog.defaultSpecimen
+        let intensities = [0.0, 0.22, 0.48, 0.72, 0.94]
+
+        for intensity in intensities {
+            let mat = ProceduralASMRTextures.makeSpecimenMaterial(for: grape, crackIntensity: intensity, quality: 0)
+            XCTAssertEqual(mat.lightingModel, .physicallyBased)
+            XCTAssertTrue((0.08...0.32).contains(mat.normal.intensity))
+        }
+        XCTAssertEqual(ProceduralASMRTextures.cachedTextureSetCount(), 5)
+    }
+
+    func testPBR_21_CrackBucketQuantizationAlignedWithSessionState() {
+        XCTAssertEqual(ProceduralASMRTextures.crackBucket(for: 0.0), 0)
+        XCTAssertEqual(ProceduralASMRTextures.crackBucket(for: 0.16), 1)
+        XCTAssertEqual(ProceduralASMRTextures.crackBucket(for: 0.40), 2)
+        XCTAssertEqual(ProceduralASMRTextures.crackBucket(for: 0.65), 3)
+        XCTAssertEqual(ProceduralASMRTextures.crackBucket(for: 0.88), 4)
+        XCTAssertEqual(ProceduralASMRTextures.crackBucket(for: .nan), 0)
+    }
+
+    func testPBR_22_NormalIntensityStrictlyBounded008To032() {
+        ProceduralASMRTextures.clearCache()
+        let presets: [ASMRMaterialPreset] = [
+            .midnightSlate, .kyotoHinoki, .carraraMarble, .velvetBooth,
+            .damascusSteel, .antiqueBrass, .oiledWalnut,
+            .frostedFruit(), .crystalIce(), .sugarGlaze(), .artisanSoap(), .floralFoam()
+        ]
+        for preset in presets {
+            let set = ProceduralASMRTextures.textureSet(for: preset, quality: 0)
+            XCTAssertGreaterThanOrEqual(set.normalIntensity, 0.08)
+            XCTAssertLessThanOrEqual(set.normalIntensity, 0.32)
+        }
+    }
+
+    func testPBR_23_LRUCacheRemainsBoundedAtMost16EntriesAndUnder42MB() {
+        ProceduralASMRTextures.clearCache()
+        // Generate 20 distinct 512x512 specimen texture sets to exercise LRU eviction cleanly.
+        for specimen in NieNieCatalog.specimens.prefix(20) {
+            _ = ProceduralASMRTextures.makeSpecimenMaterial(for: specimen, crackIntensity: 0.30, quality: 1)
+            XCTAssertLessThanOrEqual(ProceduralASMRTextures.cachedTextureSetCount(), 16)
+            XCTAssertLessThan(ProceduralASMRTextures.estimatedCacheMemoryMB(), 42.0)
+        }
+        XCTAssertEqual(ProceduralASMRTextures.cachedTextureSetCount(), 16)
+        XCTAssertLessThan(ProceduralASMRTextures.estimatedCacheMemoryMB(), 42.0)
+    }
+
+    func testPBR_24_ClearCacheResetsCountAndMemoryToZero() {
+        _ = ProceduralASMRTextures.textureSet(for: .midnightSlate, quality: 0)
+        XCTAssertGreaterThan(ProceduralASMRTextures.cachedTextureSetCount(), 0)
+        ProceduralASMRTextures.clearCache()
+        XCTAssertEqual(ProceduralASMRTextures.cachedTextureSetCount(), 0)
+        XCTAssertEqual(ProceduralASMRTextures.estimatedCacheMemoryMB(), 0.0, accuracy: 0.0001)
+    }
+
+    func testPBR_25_All14SurfaceStylesAnd34SpecimenMappingsSynthesizeCleanly() {
+        ProceduralASMRTextures.clearCache()
+        let mappedStyles = Set(NieNieCatalog.specimens.map { ASMRMaterialPreset.surfaceStyle(for: $0) })
+        XCTAssertEqual(mappedStyles, Set(SpecimenSurfaceStyle.allCases))
+
+        for style in SpecimenSurfaceStyle.allCases {
+            let preset = ASMRMaterialPreset.specimen(
+                baseHex: 0x6AA36B,
+                innerHex: 0xC8E0C0,
+                wetness: 0.45,
+                crackIntensity: 0.42,
+                style: style
+            )
+            let set = ProceduralASMRTextures.textureSet(for: preset, quality: 0)
+            XCTAssertEqual(set.resolution, 256)
+            XCTAssertNotNil(set.diffuse.cgImage)
+        }
+        ProceduralASMRTextures.clearCache()
+    }
+
+    // =========================================================================
+    // MARK: - SECTION D: Persistence, StoreKit Entitlements & Widget Snapshot (22 Tests)
+    // =========================================================================
+
+    func testPersistence_01_ColdLoadPerformsZeroDiskWrites() throws {
+        let dir = try makeTempDirectory()
+        XCTAssertTrue(NieNiePersistence.loadCrushRecords(from: dir).isEmpty)
+        XCTAssertEqual(NieNiePersistence.loadPreferences(from: dir), .defaultPreferences)
+        XCTAssertEqual(NieNiePersistence.loadAudioSettings(from: dir), .defaultSettings)
+        XCTAssertEqual(NieNiePersistence.loadEntitlements(from: dir), .starter)
+        XCTAssertEqual(NieNiePersistence.loadAchievements(from: dir).count, 16)
+        _ = NieNiePersistence.loadLatestWidgetSnapshot(from: dir)
+
+        let files = try directoryContents(at: dir)
+        XCTAssertTrue(files.isEmpty, "Cold persistence reads must never create files on disk")
+    }
+
+    func testPersistence_02_CrushRecordsRoundTripSaveAndLoad() throws {
+        let dir = try makeTempDirectory()
+        let record = makeSampleRecord(specimenID: "crystal_ice_cube", tool: .brassSpoon, studio: .kyotoHinoki, tingleScore: 97, comboPeak: 22)
+        XCTAssertTrue(NieNiePersistence.saveCrushRecords([record], to: dir))
+
+        let loaded = NieNiePersistence.loadCrushRecords(from: dir)
+        XCTAssertEqual(loaded.count, 1)
+        let first = try XCTUnwrap(loaded.first)
+        XCTAssertEqual(first.id, record.id)
+        XCTAssertEqual(first.specimenID, "crystal_ice_cube")
+        XCTAssertEqual(first.tool, .brassSpoon)
+        XCTAssertEqual(first.studio, .kyotoHinoki)
+        XCTAssertEqual(first.tingleScore, 97)
+        XCTAssertEqual(first.comboPeak, 22)
+    }
+
+    func testPersistence_03_CrushRecordsEnforce500CapAndNewestFirstOrder() throws {
+        let dir = try makeTempDirectory()
+        let baseDate = Date(timeIntervalSince1970: 1_750_000_000)
+        var records: [CompletedCrushRecord] = []
+        records.reserveCapacity(540)
+        for i in 0..<540 {
+            records.append(
+                makeSampleRecord(
+                    specimenID: "frozen_grape",
+                    tingleScore: 80 + (i % 20),
+                    createdAt: baseDate.addingTimeInterval(Double(i) * 10.0)
+                )
+            )
+        }
+        XCTAssertTrue(NieNiePersistence.saveCrushRecords(records, to: dir))
+
+        let loaded = NieNiePersistence.loadCrushRecords(from: dir)
+        XCTAssertEqual(loaded.count, NieNiePersistence.maxStoredRecords)
+        XCTAssertEqual(loaded.count, 500)
+        let newest = try XCTUnwrap(loaded.first)
+        let oldest = try XCTUnwrap(loaded.last)
+        XCTAssertGreaterThan(newest.createdAt, oldest.createdAt)
+    }
+
+    func testPersistence_04_CrushRecordsDeduplicateByUUID() throws {
+        let dir = try makeTempDirectory()
+        let fixedID = UUID()
+        let r1 = CompletedCrushRecord(id: fixedID, specimenID: "frozen_grape", toolRawValue: "pinchCrush", studioRawValue: "midnightSlate", tingleScore: 90, comboPeak: 10, crackCount: 4, slicesCompleted: 0, durationSeconds: 8.0)
+        let r2 = CompletedCrushRecord(id: fixedID, specimenID: "frozen_grape", toolRawValue: "pinchCrush", studioRawValue: "midnightSlate", tingleScore: 92, comboPeak: 12, crackCount: 5, slicesCompleted: 0, durationSeconds: 9.0)
+
+        XCTAssertTrue(NieNiePersistence.saveCrushRecords([r1, r2], to: dir))
+        XCTAssertEqual(NieNiePersistence.loadCrushRecords(from: dir).count, 1)
+    }
+
+    func testPersistence_05_TogglePinFavoritePersistsAcrossReload() throws {
+        let dir = try makeTempDirectory()
+        let record = makeSampleRecord(isPinnedFavorite: false)
+        XCTAssertTrue(NieNiePersistence.saveCrushRecords([record], to: dir))
+
+        let pinned = NieNiePersistence.togglePinFavorite(recordID: record.id, in: dir)
+        XCTAssertTrue(try XCTUnwrap(pinned.first).isPinnedFavorite)
+        XCTAssertTrue(try XCTUnwrap(NieNiePersistence.loadCrushRecords(from: dir).first).isPinnedFavorite)
+
+        let unpinned = NieNiePersistence.togglePinFavorite(recordID: record.id, in: dir)
+        XCTAssertFalse(try XCTUnwrap(unpinned.first).isPinnedFavorite)
+    }
+
+    func testPersistence_06_DeleteCrushRecordRemovesAndPersists() throws {
+        let dir = try makeTempDirectory()
+        let r1 = makeSampleRecord(specimenID: "frozen_grape")
+        let r2 = makeSampleRecord(specimenID: "raw_honeycomb")
+        XCTAssertTrue(NieNiePersistence.saveCrushRecords([r1, r2], to: dir))
+
+        let remaining = NieNiePersistence.deleteCrushRecord(recordID: r1.id, in: dir)
+        XCTAssertEqual(remaining.count, 1)
+        XCTAssertEqual(remaining.first?.id, r2.id)
+        XCTAssertEqual(NieNiePersistence.loadCrushRecords(from: dir).count, 1)
+    }
+
+    func testPersistence_07_PreferencesRoundTripAndSanitization() throws {
+        let dir = try makeTempDirectory()
+        let prefs = NieNiePreferences(
+            languageRawValue: NieNieLanguage.zhHans.rawValue,
+            themeModeRawValue: NieNieThemeMode.light.rawValue,
+            studioRawValue: StudioEnvironment.kyotoHinoki.rawValue,
+            qualityTierRawValue: GraphicsQualityTier.studioAA.rawValue,
+            hapticsEnabled: false,
+            slowMoOnShatter: false,
+            showSpectrogram: false,
+            selectedSpecimenID: "invalid_specimen_fallback",
+            hasCompletedOnboarding: true
+        )
+        XCTAssertTrue(NieNiePersistence.savePreferences(prefs, to: dir))
+
+        let loaded = NieNiePersistence.loadPreferences(from: dir)
+        XCTAssertEqual(loaded.language, .zhHans)
+        XCTAssertEqual(loaded.themeMode, .light)
+        XCTAssertEqual(loaded.studio, .kyotoHinoki)
+        XCTAssertEqual(loaded.qualityTier, .studioAA)
+        XCTAssertFalse(loaded.hapticsEnabled)
+        XCTAssertFalse(loaded.slowMoOnShatter)
+        XCTAssertFalse(loaded.showSpectrogram)
+        XCTAssertEqual(loaded.selectedSpecimenID, "frozen_grape")
+        XCTAssertTrue(loaded.hasCompletedOnboarding)
+    }
+
+    func testPersistence_08_AudioSettingsRoundTripAndClamping() throws {
+        let dir = try makeTempDirectory()
+        let settings = NieNieAudioSettings(
+            asmrVolume: 1.5,
+            roomAmbienceVolume: -0.4,
+            binauralWidth: 0.78,
+            earProximityBoost: 0.64,
+            mixWithOtherAudio: false,
+            muted: true
+        )
+        XCTAssertTrue(NieNiePersistence.saveAudioSettings(settings, to: dir))
+
+        let loaded = NieNiePersistence.loadAudioSettings(from: dir)
+        XCTAssertEqual(loaded.asmrVolume, 1.0, accuracy: 0.0001)
+        XCTAssertEqual(loaded.roomAmbienceVolume, 0.0, accuracy: 0.0001)
+        XCTAssertEqual(loaded.binauralWidth, 0.78, accuracy: 0.0001)
+        XCTAssertEqual(loaded.earProximityBoost, 0.64, accuracy: 0.0001)
+        XCTAssertFalse(loaded.mixWithOtherAudio)
+        XCTAssertTrue(loaded.muted)
+    }
+
+    func testPersistence_09_GrantPurchasedIndividualProductUnlocksOnlyThatSpecimen() throws {
+        let dir = try makeTempDirectory()
+        let soap = try XCTUnwrap(NieNieCatalog.specimen(id: "lavender_artisan_soap"))
+        let foam = try XCTUnwrap(NieNieCatalog.specimen(id: "floral_dry_foam"))
+
+        let updated = NieNiePersistence.grantPurchasedProduct(
+            productID: "com.kzg.nienie.item.lavender_artisan_soap",
+            in: dir
+        )
+        XCTAssertFalse(updated.allAccessVaultUnlocked)
+        XCTAssertTrue(NieNieCatalog.isSpecimenUnlocked(soap, entitlements: updated))
+        XCTAssertFalse(NieNieCatalog.isSpecimenUnlocked(foam, entitlements: updated))
+        XCTAssertEqual(NieNieCatalog.unlockedCount(entitlements: updated), 13)
+
+        let reloaded = NieNiePersistence.loadEntitlements(from: dir)
+        XCTAssertEqual(reloaded.unlockedProductIDs, ["com.kzg.nienie.item.lavender_artisan_soap"])
+    }
+
+    func testPersistence_10_GrantPurchasedVaultAllUnlocksAll22ProSpecimens() throws {
+        let dir = try makeTempDirectory()
+        let updated = NieNiePersistence.grantPurchasedProduct(
+            productID: NieNieCatalog.allAccessProductID,
+            in: dir
+        )
+        XCTAssertTrue(updated.allAccessVaultUnlocked)
+        XCTAssertEqual(NieNieCatalog.unlockedCount(entitlements: updated), 34)
+        for proSpecimen in NieNieCatalog.premiumSpecimens {
+            XCTAssertTrue(NieNieCatalog.isSpecimenUnlocked(proSpecimen, entitlements: updated))
+        }
+    }
+
+    func testPersistence_11_GrantInvalidProductIDIgnoredSafely() throws {
+        let dir = try makeTempDirectory()
+        let updated = NieNiePersistence.grantPurchasedProduct(productID: "com.kzg.nienie.fake.sku", in: dir)
+        XCTAssertTrue(updated.unlockedProductIDs.isEmpty)
+        XCTAssertFalse(updated.allAccessVaultUnlocked)
+        XCTAssertTrue(try directoryContents(at: dir).isEmpty)
+    }
+
+    func testPersistence_12_SyncStoreKitEntitlementsReplacesAndUpdatesWidgetSnapshot() throws {
+        let dir = try makeTempDirectory()
+        let synced = NieNiePersistence.syncStoreKitEntitlements(
+            purchasedProductIDs: [
+                "com.kzg.nienie.item.gym_chalk_block",
+                "com.kzg.nienie.item.invalid_ignored"
+            ],
+            in: dir
+        )
+        XCTAssertEqual(synced.unlockedProductIDs, ["com.kzg.nienie.item.gym_chalk_block"])
+        XCTAssertFalse(synced.allAccessVaultUnlocked)
+
+        let snap = NieNiePersistence.loadLatestWidgetSnapshot(from: dir)
+        XCTAssertEqual(snap.unlockedSpecimensCount, 13)
+    }
+
+    func testPersistence_13_ToggleFavoriteSpecimenPersistsAndRejectsInvalidID() throws {
+        let dir = try makeTempDirectory()
+        let added = NieNiePersistence.toggleFavoriteSpecimen(specimenID: "frozen_grape", in: dir)
+        XCTAssertTrue(added.favoriteSpecimenIDs.contains("frozen_grape"))
+
+        let ignored = NieNiePersistence.toggleFavoriteSpecimen(specimenID: "unknown_id", in: dir)
+        XCTAssertEqual(ignored.favoriteSpecimenIDs, ["frozen_grape"])
+
+        let removed = NieNiePersistence.toggleFavoriteSpecimen(specimenID: "frozen_grape", in: dir)
+        XCTAssertFalse(removed.favoriteSpecimenIDs.contains("frozen_grape"))
+    }
+
+    func testPersistence_14_ResetProgressPreservingPurchasesKeepsStoreUnlocksButClearsStats() throws {
+        let dir = try makeTempDirectory()
+        _ = NieNiePersistence.grantPurchasedProduct(productID: "com.kzg.nienie.item.lavender_artisan_soap", in: dir)
+        _ = NieNiePersistence.recordCompletedCrush(makeSampleRecord(tingleScore: 95, comboPeak: 22), slowMoTriggered: true, in: dir)
+
+        NieNiePersistence.resetProgress(preserveStorePurchases: true, in: dir)
+
+        XCTAssertTrue(NieNiePersistence.loadCrushRecords(from: dir).isEmpty)
+        let entitlements = NieNiePersistence.loadEntitlements(from: dir)
+        XCTAssertEqual(entitlements.totalSpecimensCrushed, 0)
+        XCTAssertEqual(entitlements.bestComboEver, 0)
+        XCTAssertTrue(entitlements.unlockedProductIDs.contains("com.kzg.nienie.item.lavender_artisan_soap"))
+        XCTAssertTrue(NieNiePersistence.loadAchievements(from: dir).allSatisfy { $0.isUnlocked == false })
+    }
+
+    func testPersistence_15_ResetProgressWithoutPreservingPurchasesClearsEntitlements() throws {
+        let dir = try makeTempDirectory()
+        _ = NieNiePersistence.grantPurchasedProduct(productID: NieNieCatalog.allAccessProductID, in: dir)
+        NieNiePersistence.resetProgress(preserveStorePurchases: false, in: dir)
+
+        let entitlements = NieNiePersistence.loadEntitlements(from: dir)
+        XCTAssertFalse(entitlements.allAccessVaultUnlocked)
+        XCTAssertTrue(entitlements.unlockedProductIDs.isEmpty)
+    }
+
+    func testPersistence_16_EvaluateAll16AchievementsMilestoneUnlockLogic() {
+        var records: [CompletedCrushRecord] = []
+        let freeIDs = NieNieCatalog.freeSpecimens.map { $0.id }
+        let studios = StudioEnvironment.allCases
+        let tools = TactileTool.allCases
+
+        // Cover all 12 free specimens with score >= 88, all 4 studios, all 6 tools, plus 5x knife/carve/pop/frost/sugar.
+        for idx in 0..<12 {
+            records.append(
+                makeSampleRecord(
+                    specimenID: freeIDs[idx],
+                    tool: tools[idx % tools.count],
+                    studio: studios[idx % studios.count],
+                    tingleScore: 92,
+                    comboPeak: idx == 0 ? 25 : 10
+                )
+            )
+        }
+        for _ in 0..<5 {
+            records.append(makeSampleRecord(specimenID: "frozen_grape", tool: .hinokiKnife, studio: .midnightSlate, tingleScore: 90, comboPeak: 8))
+            records.append(makeSampleRecord(specimenID: "candied_hawthorn", tool: .carvingBlade, studio: .kyotoHinoki, tingleScore: 90, comboPeak: 8))
+            records.append(makeSampleRecord(specimenID: "tactile_bubble_wrap", tool: .burstPop, studio: .velvetBooth, tingleScore: 90, comboPeak: 8))
+        }
+
+        let entitlements = NieNieVaultEntitlements(
+            totalSpecimensCrushed: 105,
+            bestComboEver: 25,
+            visitedStudioRawValues: Set(StudioEnvironment.allCases.map { $0.rawValue }),
+            usedToolRawValues: Set(TactileTool.allCases.map { $0.rawValue }),
+            slowMoTriggerCount: 6,
+            binauralWideCrushCount: 6
+        )
+
+        let eval = NieNiePersistence.evaluateAchievements(
+            records: records,
+            entitlements: entitlements,
+            existing: NieNiePersistence.defaultAchievementProgressList()
+        )
+
+        XCTAssertEqual(eval.updated.count, 16)
+        XCTAssertEqual(eval.newlyUnlocked.count, 16)
+        for progress in eval.updated {
+            XCTAssertTrue(progress.isUnlocked, "Expected achievement \(progress.achievement.rawValue) to unlock")
+            XCTAssertEqual(progress.progressFraction, 1.0, accuracy: 0.0001)
+            XCTAssertNotNil(progress.unlockedAt)
+        }
+    }
+
+    func testPersistence_17_EvaluateAchievementsNeverRevokesUnlockedMilestones() throws {
+        let initial = NieNiePersistence.evaluateAchievements(
+            records: [makeSampleRecord()],
+            entitlements: NieNieVaultEntitlements(totalSpecimensCrushed: 1),
+            existing: NieNiePersistence.defaultAchievementProgressList()
+        )
+        XCTAssertTrue(initial.newlyUnlocked.contains(.firstCrunch))
+
+        let reevaluated = NieNiePersistence.evaluateAchievements(
+            records: [],
+            entitlements: .starter,
+            existing: initial.updated
+        )
+        let firstCrunch = try XCTUnwrap(reevaluated.updated.first(where: { $0.achievement == .firstCrunch }))
+        XCTAssertTrue(firstCrunch.isUnlocked)
+        XCTAssertTrue(reevaluated.newlyUnlocked.isEmpty)
+    }
+
+    func testPersistence_18_RecordCompletedCrushAtomicCommitUpdatesAllStores() throws {
+        let dir = try makeTempDirectory()
+        let record = makeSampleRecord(specimenID: "raw_honeycomb", tool: .hinokiKnife, studio: .kyotoHinoki, tingleScore: 91, comboPeak: 14, slicesCompleted: 8)
+        let commit = NieNiePersistence.recordCompletedCrush(
+            record,
+            slowMoTriggered: true,
+            binauralWidthUsed: 0.92,
+            in: dir
+        )
+
+        XCTAssertTrue(commit.didPersistSuccessfully)
+        XCTAssertEqual(commit.records.count, 1)
+        XCTAssertEqual(commit.entitlements.totalSpecimensCrushed, 1)
+        XCTAssertEqual(commit.entitlements.bestComboEver, 14)
+        XCTAssertEqual(commit.entitlements.slowMoTriggerCount, 1)
+        XCTAssertEqual(commit.entitlements.binauralWideCrushCount, 1)
+        XCTAssertTrue(commit.newlyUnlockedAchievements.contains(.firstCrunch))
+        XCTAssertEqual(commit.widgetSnapshot.totalCrushes, 1)
+        XCTAssertEqual(commit.widgetSnapshot.lastSpecimenID, "raw_honeycomb")
+    }
+
+    func testPersistence_19_RecordCompletedCrushDeduplicatesRepeatedUUID() throws {
+        let dir = try makeTempDirectory()
+        let record = makeSampleRecord()
+        let first = NieNiePersistence.recordCompletedCrush(record, slowMoTriggered: true, in: dir)
+        let second = NieNiePersistence.recordCompletedCrush(record, slowMoTriggered: true, in: dir)
+
+        XCTAssertEqual(first.entitlements.totalSpecimensCrushed, 1)
+        XCTAssertEqual(second.entitlements.totalSpecimensCrushed, 1)
+        XCTAssertEqual(second.entitlements.slowMoTriggerCount, 1)
+        XCTAssertEqual(second.records.count, 1)
+    }
+
+    func testPersistence_20_WidgetSnapshotStrictlyUnder4096BytesAndRoundTrips() throws {
+        let dir = try makeTempDirectory()
+        let snapshot = NieNiePersistence.buildWidgetSnapshot(
+            records: [makeSampleRecord(specimenID: "crystal_ice_cube", tingleScore: 96)],
+            entitlements: NieNieVaultEntitlements(allAccessVaultUnlocked: true, totalSpecimensCrushed: 42, bestComboEver: 24),
+            achievements: NieNiePersistence.defaultAchievementProgressList(),
+            preferences: NieNiePreferences(studioRawValue: StudioEnvironment.velvetBooth.rawValue)
+        )
+
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let encoded = try encoder.encode(snapshot)
+        XCTAssertLessThan(encoded.count, NieNiePersistence.maxWidgetSnapshotBytes)
+        XCTAssertLessThan(encoded.count, 4096)
+
+        XCTAssertTrue(NieNiePersistence.writeWidgetSnapshot(snapshot, to: dir))
+        let loaded = NieNiePersistence.loadLatestWidgetSnapshot(from: dir)
+        XCTAssertEqual(loaded.totalCrushes, 42)
+        XCTAssertEqual(loaded.bestCombo, 24)
+        XCTAssertEqual(loaded.unlockedSpecimensCount, 34)
+        XCTAssertEqual(loaded.preferredStudio, .velvetBooth)
+    }
+
+    func testPersistence_21_WidgetSnapshotColdFallbackPerformsZeroDiskWrites() throws {
+        let dir = try makeTempDirectory()
+        let snap = NieNiePersistence.loadLatestWidgetSnapshot(from: dir)
+        XCTAssertEqual(snap.totalCrushes, 0)
+        XCTAssertEqual(snap.unlockedSpecimensCount, 12)
+        XCTAssertEqual(snap.totalSpecimensCount, 34)
+        XCTAssertTrue(try directoryContents(at: dir).isEmpty)
+    }
+
+    func testPersistence_22_CalculateCrushStreakDaysConsecutiveGapAndEmpty() throws {
+        XCTAssertEqual(NieNiePersistence.calculateCrushStreakDays(records: []), 0)
+
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date()).addingTimeInterval(3600)
+        let yesterday = try XCTUnwrap(calendar.date(byAdding: .day, value: -1, to: today))
+        let twoDaysAgo = try XCTUnwrap(calendar.date(byAdding: .day, value: -2, to: today))
+        let fiveDaysAgo = try XCTUnwrap(calendar.date(byAdding: .day, value: -5, to: today))
+
+        let records = [
+            makeSampleRecord(createdAt: today),
+            makeSampleRecord(createdAt: yesterday),
+            makeSampleRecord(createdAt: twoDaysAgo),
+            makeSampleRecord(createdAt: fiveDaysAgo)
+        ]
+        XCTAssertEqual(NieNiePersistence.calculateCrushStreakDays(records: records, now: today), 3)
+
+        let staleOnly = [makeSampleRecord(createdAt: fiveDaysAgo)]
+        XCTAssertEqual(NieNiePersistence.calculateCrushStreakDays(records: staleOnly, now: today), 0)
+    }
+
+    // =========================================================================
+    // MARK: - SECTION E: ViewModel, StoreKit, Haptics, WCAG AA & Card Renderer (49 Tests)
+    // =========================================================================
+
+    @MainActor
+    func testViewModel_01_FreshInitPerformsZeroDiskWritesAndZeroHardwareAudio() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false, isUITesting: false)
+
+        XCTAssertFalse(vm.isAudioRunning)
+        XCTAssertFalse(vm.audioEngine.isRunning)
+        XCTAssertEqual(vm.totalCrushes, 0)
+        XCTAssertTrue(try directoryContents(at: dir).isEmpty, "Fresh ViewModel init must not write to disk")
+    }
+
+    @MainActor
+    func testViewModel_02_DefaultStateStartsWithFrozenGrapeAndMidnightSlate() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+
+        XCTAssertEqual(vm.selectedSpecimen.id, "frozen_grape")
+        XCTAssertEqual(vm.activeTool, .pinchCrush)
+        XCTAssertEqual(vm.studio, .midnightSlate)
+        XCTAssertEqual(vm.freeCount, 12)
+        XCTAssertEqual(vm.premiumCount, 22)
+        XCTAssertEqual(vm.unlockedCount, 12)
+        XCTAssertTrue(vm.isCurrentSpecimenUnlocked)
+        XCTAssertFalse(vm.isInTrialPreview)
+    }
+
+    @MainActor
+    func testViewModel_03_PinchCrushFlowViaCanvasGestureRecordsCompletedCrush() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+
+        vm.handleCanvasGesture(.began(x: 0.0, y: 0.0))
+        for _ in 0..<14 {
+            vm.handleCanvasGesture(.pinch(scaleDelta: 0.16, x: -0.2, y: 0.0))
+            if vm.session.isDestroyed { break }
+        }
+        vm.handleCanvasGesture(.ended)
+
+        XCTAssertTrue(vm.session.isDestroyed)
+        XCTAssertEqual(vm.totalCrushes, 1)
+        XCTAssertEqual(vm.crushRecords.count, 1)
+        XCTAssertNotNil(vm.latestRecord)
+        XCTAssertGreaterThan(vm.burstCounter, 0)
+    }
+
+    @MainActor
+    func testViewModel_04_TriggerPrimaryActionAdvancesAndShattersSpecimen() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+
+        for _ in 0..<12 {
+            vm.triggerPrimaryAction()
+            if vm.session.isDestroyed { break }
+        }
+
+        XCTAssertTrue(vm.session.isDestroyed)
+        XCTAssertEqual(vm.totalCrushes, 1)
+        XCTAssertNotNil(vm.latestRecord)
+    }
+
+    @MainActor
+    func testViewModel_05_KnifeSliceFlowOnHoneycombCompletesAndPersists() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+        let honeycomb = try XCTUnwrap(NieNieCatalog.specimen(id: "raw_honeycomb"))
+
+        vm.selectSpecimen(honeycomb)
+        XCTAssertEqual(vm.selectedSpecimen.id, "raw_honeycomb")
+        XCTAssertEqual(vm.activeTool, .hinokiKnife)
+
+        for _ in 0..<(honeycomb.defaultSliceCount + 2) {
+            vm.triggerPrimaryAction()
+            if vm.session.isDestroyed { break }
+        }
+
+        XCTAssertTrue(vm.session.isDestroyed)
+        XCTAssertEqual(vm.session.slicesCompleted, honeycomb.defaultSliceCount)
+        XCTAssertEqual(vm.latestRecord?.specimenID, "raw_honeycomb")
+    }
+
+    @MainActor
+    func testViewModel_06_CarvingFlowOnUnlockedLavenderSoapCompletes() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+        let soap = try XCTUnwrap(NieNieCatalog.specimen(id: "lavender_artisan_soap"))
+
+        vm.grantLocalTestEntitlement(productID: "com.kzg.nienie.item.lavender_artisan_soap")
+        vm.selectSpecimen(soap)
+        XCTAssertEqual(vm.selectedSpecimen.id, "lavender_artisan_soap")
+        XCTAssertEqual(vm.activeTool, .carvingBlade)
+
+        for _ in 0..<(soap.targetCarvingCurls + 4) {
+            vm.triggerPrimaryAction()
+            if vm.session.isDestroyed { break }
+        }
+
+        XCTAssertTrue(vm.session.isDestroyed)
+        XCTAssertEqual(vm.session.shavingsCurled, soap.targetCarvingCurls)
+    }
+
+    @MainActor
+    func testViewModel_07_BubbleWrapPopFlowCompletesAll25Cells() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+        let bubble = try XCTUnwrap(NieNieCatalog.specimen(id: "tactile_bubble_wrap"))
+
+        vm.selectSpecimen(bubble)
+        XCTAssertEqual(vm.activeTool, .burstPop)
+
+        for _ in 0..<30 {
+            vm.triggerPrimaryAction()
+            if vm.session.isDestroyed { break }
+        }
+
+        XCTAssertTrue(vm.session.isDestroyed)
+        XCTAssertEqual(vm.session.cellsPopped, 25)
+    }
+
+    @MainActor
+    func testViewModel_08_BrassTapAndWalnutRollerFlowsCompleteCleanly() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+        let brulee = try XCTUnwrap(NieNieCatalog.specimen(id: "creme_brulee_crust"))
+
+        vm.selectSpecimen(brulee)
+        XCTAssertEqual(vm.activeTool, .brassSpoon)
+        for _ in 0..<12 {
+            vm.triggerPrimaryAction()
+            if vm.session.isDestroyed { break }
+        }
+        XCTAssertTrue(vm.session.isDestroyed)
+
+        let salt = try XCTUnwrap(NieNieCatalog.specimen(id: "flaky_sea_salt"))
+        vm.selectSpecimen(salt)
+        XCTAssertEqual(vm.activeTool, .walnutRoller)
+        for _ in 0..<12 {
+            vm.triggerPrimaryAction()
+            if vm.session.isDestroyed { break }
+        }
+        XCTAssertTrue(vm.session.isDestroyed)
+        XCTAssertEqual(vm.totalCrushes, 2)
+    }
+
+    @MainActor
+    func testViewModel_09_SelectingLockedProSpecimenRoutesToVaultPaywall() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+        vm.setSheetHostMounted(true)
+
+        let soap = try XCTUnwrap(NieNieCatalog.specimen(id: "lavender_artisan_soap"))
+        vm.selectSpecimen(soap)
+
+        XCTAssertEqual(vm.selectedSpecimen.id, "frozen_grape")
+        XCTAssertEqual(vm.activeSheet, .vaultPaywall)
+        XCTAssertEqual(vm.paywallTargetSpecimen?.id, "lavender_artisan_soap")
+    }
+
+    @MainActor
+    func testViewModel_10_FiveSecondTrialPreviewAllowsLiveTactileInteraction() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+        let soap = try XCTUnwrap(NieNieCatalog.specimen(id: "lavender_artisan_soap"))
+
+        vm.startTrialPreview(for: soap)
+        XCTAssertEqual(vm.selectedSpecimen.id, "lavender_artisan_soap")
+        XCTAssertTrue(vm.isInTrialPreview)
+        XCTAssertEqual(vm.trialSecondsRemaining ?? 0.0, 5.0, accuracy: 0.05)
+
+        vm.triggerPrimaryAction()
+        XCTAssertGreaterThan(vm.session.fractureProgress, 0.0)
+    }
+
+    @MainActor
+    func testViewModel_11_FiveSecondTrialPreviewExpiresCleanlyToVaultPaywall() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+        vm.setSheetHostMounted(true)
+        let soap = try XCTUnwrap(NieNieCatalog.specimen(id: "lavender_artisan_soap"))
+
+        vm.startTrialPreview(for: soap)
+        // Step 5.2 seconds across 26 x 0.2s ticks
+        for _ in 0..<26 {
+            vm.stepSimulationTick(dt: 0.20)
+        }
+
+        XCTAssertTrue(vm.session.isTrialExpired)
+        XCTAssertEqual(vm.activeSheet, .vaultPaywall)
+        XCTAssertEqual(vm.paywallTargetSpecimen?.id, "lavender_artisan_soap")
+    }
+
+    @MainActor
+    func testViewModel_12_GrantLocalTestEntitlementUnlocksSingleProSpecimenOnly() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+        let soap = try XCTUnwrap(NieNieCatalog.specimen(id: "lavender_artisan_soap"))
+        let chalk = try XCTUnwrap(NieNieCatalog.specimen(id: "gym_chalk_block"))
+
+        XCTAssertFalse(vm.isSpecimenUnlocked(soap))
+        vm.grantLocalTestEntitlement(productID: "com.kzg.nienie.item.lavender_artisan_soap")
+
+        XCTAssertTrue(vm.isSpecimenUnlocked(soap))
+        XCTAssertFalse(vm.isSpecimenUnlocked(chalk))
+        XCTAssertEqual(vm.unlockedCount, 13)
+    }
+
+    @MainActor
+    func testViewModel_13_GrantLocalTestEntitlementVaultAllUnlocksAll34Specimens() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+
+        vm.grantLocalTestEntitlement(productID: NieNieCatalog.allAccessProductID)
+        XCTAssertEqual(vm.unlockedCount, 34)
+        for specimen in NieNieCatalog.specimens {
+            XCTAssertTrue(vm.isSpecimenUnlocked(specimen))
+        }
+    }
+
+    @MainActor
+    func testViewModel_14_ResetCurrentSpecimenRestoresFreshState() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+        vm.triggerPrimaryAction()
+        XCTAssertGreaterThan(vm.session.stressFraction, 0.0)
+
+        vm.resetCurrentSpecimen()
+        XCTAssertEqual(vm.session.stressFraction, 0.0, accuracy: 0.0001)
+        XCTAssertEqual(vm.session.fractureProgress, 0.0, accuracy: 0.0001)
+        XCTAssertFalse(vm.session.isDestroyed)
+    }
+
+    @MainActor
+    func testViewModel_15_SelectToolAndSelectStudioUpdateAndPersist() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+
+        vm.selectTool(.brassSpoon)
+        XCTAssertEqual(vm.activeTool, .brassSpoon)
+
+        vm.selectStudio(.kyotoHinoki)
+        XCTAssertEqual(vm.studio, .kyotoHinoki)
+        XCTAssertEqual(vm.audioEngine.currentStudio, .kyotoHinoki)
+        XCTAssertEqual(NieNiePersistence.loadPreferences(from: dir).studio, .kyotoHinoki)
+    }
+
+    @MainActor
+    func testViewModel_16_SingleSheetRouterQueuesWhileUnmountedAndPresentsOnMount() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+
+        // Unmounted host queues sheet without mutating activeSheet prematurely.
+        vm.presentSheet(.specimenVault)
+        XCTAssertNil(vm.activeSheet)
+
+        vm.setSheetHostMounted(true)
+        XCTAssertEqual(vm.activeSheet, .specimenVault)
+    }
+
+    @MainActor
+    func testViewModel_17_SingleSheetRouterRespects120msPostDismissSettle() async throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+        vm.setSheetHostMounted(true)
+
+        vm.presentSheet(.studioPicker)
+        XCTAssertEqual(vm.activeSheet, .studioPicker)
+
+        vm.dismissSheet()
+        vm.handleSheetDidDismiss()
+        XCTAssertNil(vm.activeSheet)
+
+        // Immediately requesting another sheet queues cleanly until 120ms settle completes.
+        vm.presentSheet(.historyJar)
+        XCTAssertNil(vm.activeSheet)
+        try await Task.sleep(nanoseconds: 240_000_000)
+        XCTAssertEqual(vm.activeSheet, .historyJar)
+    }
+
+    @MainActor
+    func testViewModel_18_PresentPaywallSetsTargetAndRoutesCleanly() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+        vm.setSheetHostMounted(true)
+        let foam = try XCTUnwrap(NieNieCatalog.specimen(id: "floral_dry_foam"))
+
+        vm.presentPaywall(for: foam)
+        XCTAssertEqual(vm.activeSheet, .vaultPaywall)
+        XCTAssertEqual(vm.paywallTargetSpecimen?.id, "floral_dry_foam")
+
+        vm.dismissSheet()
+        XCTAssertNil(vm.activeSheet)
+    }
+
+    @MainActor
+    func testViewModel_19_DeepLinkSpecimenRouteLoadsFreeSpecimen() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+        vm.setSheetHostMounted(true)
+
+        let url = try XCTUnwrap(URL(string: "nienie://specimen/crystal_ice_cube"))
+        vm.handleDeepLink(url)
+        XCTAssertEqual(vm.selectedSpecimen.id, "crystal_ice_cube")
+    }
+
+    @MainActor
+    func testViewModel_20_DeepLinkLockedProSpecimenOpensPaywall() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+        vm.setSheetHostMounted(true)
+
+        let url = try XCTUnwrap(URL(string: "nienie://specimen/lavender_artisan_soap"))
+        vm.handleDeepLink(url)
+        XCTAssertEqual(vm.activeSheet, .vaultPaywall)
+        XCTAssertEqual(vm.paywallTargetSpecimen?.id, "lavender_artisan_soap")
+    }
+
+    @MainActor
+    func testViewModel_21_DeepLinkSheetRoutesVaultStudioSettingsAchievements() throws {
+        let routes: [(String, ActiveNieNieSheet)] = [
+            ("nienie://vault", .specimenVault),
+            ("nienie://studio", .studioPicker),
+            ("nienie://settings", .audioGraphicsSettings),
+            ("nienie://achievements", .achievements),
+            ("nienie://jar", .historyJar),
+            ("nienie://changelog", .changelog)
+        ]
+
+        for (rawURL, expectedSheet) in routes {
+            let dir = try makeTempDirectory()
+            let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+            vm.setSheetHostMounted(true)
+            let url = try XCTUnwrap(URL(string: rawURL))
+            vm.handleDeepLink(url)
+            XCTAssertEqual(vm.activeSheet, expectedSheet, "Failed routing deep link \(rawURL)")
+        }
+    }
+
+    @MainActor
+    func testViewModel_22_LaunchArgumentsConfigureSpecimenToolStudioThemeLangMidProgress() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false, isUITesting: true)
+        vm.setSheetHostMounted(true)
+
+        vm.handleLaunchArguments([
+            "--uitest-no-audio",
+            "--uitest-specimen=raw_honeycomb",
+            "--uitest-tool=hinokiKnife",
+            "--uitest-progress=mid",
+            "--uitest-studio=kyotoHinoki",
+            "--uitest-lang=en",
+            "--uitest-theme=light"
+        ])
+
+        XCTAssertEqual(vm.selectedSpecimen.id, "raw_honeycomb")
+        XCTAssertEqual(vm.activeTool, .hinokiKnife)
+        XCTAssertEqual(vm.studio, .kyotoHinoki)
+        XCTAssertEqual(vm.language, .en)
+        XCTAssertEqual(vm.themeMode, .light)
+        XCTAssertGreaterThan(vm.session.fractureProgress, 0.20)
+        XCTAssertFalse(vm.session.isDestroyed)
+    }
+
+    @MainActor
+    func testViewModel_23_LaunchArgumentsSeedHistoryAndUnlockAllInMemoryOnly() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false, isUITesting: true)
+
+        vm.handleLaunchArguments([
+            "--uitest-seed-history",
+            "--uitest-unlock-all",
+            "--uitest-specimen=lavender_artisan_soap",
+            "--uitest-tool=carvingBlade",
+            "--uitest-progress=shattered"
+        ])
+
+        XCTAssertEqual(vm.selectedSpecimen.id, "lavender_artisan_soap")
+        XCTAssertEqual(vm.unlockedCount, 34)
+        XCTAssertGreaterThanOrEqual(vm.crushRecords.count, 6)
+        XCTAssertTrue(vm.session.isDestroyed)
+        // Must remain in-memory only during UI testing!
+        XCTAssertTrue(try directoryContents(at: dir).isEmpty)
+    }
+
+    @MainActor
+    func testViewModel_24_LaunchArgumentsSheetRoutingCoversSheets() throws {
+        let pairs: [(String, ActiveNieNieSheet)] = [
+            ("vault", .specimenVault),
+            ("studio", .studioPicker),
+            ("settings", .audioGraphicsSettings),
+            ("summary", .crushSummary),
+            ("export", .exportCard),
+            ("jar", .historyJar),
+            ("achievements", .achievements),
+            ("paywall", .vaultPaywall),
+            ("changelog", .changelog)
+        ]
+
+        for (flag, expectedSheet) in pairs {
+            let dir = try makeTempDirectory()
+            let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false, isUITesting: true)
+            vm.setSheetHostMounted(true)
+            vm.handleLaunchArguments(["--uitest-seed-history", "--uitest-sheet=\(flag)"])
+            XCTAssertEqual(vm.activeSheet, expectedSheet, "Failed routing --uitest-sheet=\(flag)")
+        }
+    }
+
+    @MainActor
+    func testViewModel_25_KeyboardPrimaryActionAndResetSpecimen() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+
+        vm.handleKeyboardPrimaryAction()
+        XCTAssertGreaterThan(vm.session.stressFraction, 0.0)
+
+        vm.handleKeyboardResetSpecimen()
+        XCTAssertEqual(vm.session.stressFraction, 0.0, accuracy: 0.0001)
+    }
+
+    @MainActor
+    func testViewModel_26_KeyboardCycleToolCyclesSupportedTools() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+        let supported = vm.selectedSpecimen.supportedTools
+        XCTAssertGreaterThanOrEqual(supported.count, 3)
+
+        let first = vm.activeTool
+        vm.handleKeyboardCycleTool()
+        let second = vm.activeTool
+        XCTAssertNotEqual(first, second)
+        XCTAssertTrue(supported.contains(second))
+
+        for _ in 0..<(supported.count - 1) {
+            vm.handleKeyboardCycleTool()
+        }
+        XCTAssertEqual(vm.activeTool, first)
+    }
+
+    @MainActor
+    func testViewModel_27_KeyboardSelectStudioValidAndOutOfBounds() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+
+        vm.handleKeyboardSelectStudio(index: 1)
+        XCTAssertEqual(vm.studio, StudioEnvironment.allCases[1])
+        vm.handleKeyboardSelectStudio(index: 3)
+        XCTAssertEqual(vm.studio, StudioEnvironment.allCases[3])
+
+        // Out-of-bounds indices must not crash or corrupt current studio.
+        vm.handleKeyboardSelectStudio(index: -1)
+        XCTAssertEqual(vm.studio, StudioEnvironment.allCases[3])
+        vm.handleKeyboardSelectStudio(index: 99)
+        XCTAssertEqual(vm.studio, StudioEnvironment.allCases[3])
+    }
+
+    @MainActor
+    func testViewModel_28_SettingsMutationsPersistAcrossPreferencesAndAudio() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+
+        vm.setQualityTier(.eco30)
+        vm.setLanguage(.zhHans)
+        vm.setThemeMode(.light)
+        vm.setASMRVolume(0.75)
+        vm.setRoomAmbienceVolume(0.25)
+        vm.setBinauralWidth(0.85)
+        vm.setEarProximityBoost(0.60)
+        vm.setMixWithOtherAudio(false)
+        vm.setAudioMuted(true)
+        vm.setHapticsEnabled(false)
+        vm.setSlowMoOnShatter(false)
+        vm.setShowSpectrogram(false)
+
+        XCTAssertEqual(vm.qualityTier, .eco30)
+        XCTAssertEqual(vm.language, .zhHans)
+        XCTAssertEqual(vm.themeMode, .light)
+        XCTAssertEqual(vm.audioSettings.asmrVolume, 0.75, accuracy: 0.001)
+        XCTAssertEqual(vm.audioSettings.roomAmbienceVolume, 0.25, accuracy: 0.001)
+        XCTAssertEqual(vm.audioSettings.binauralWidth, 0.85, accuracy: 0.001)
+        XCTAssertEqual(vm.audioSettings.earProximityBoost, 0.60, accuracy: 0.001)
+        XCTAssertFalse(vm.audioSettings.mixWithOtherAudio)
+        XCTAssertTrue(vm.audioSettings.muted)
+        XCTAssertFalse(vm.hapticsEnabled)
+        XCTAssertFalse(vm.slowMoOnShatter)
+        XCTAssertFalse(vm.showSpectrogram)
+
+        // Restore global haptics flag cleanly.
+        vm.setHapticsEnabled(true)
+    }
+
+    @MainActor
+    func testViewModel_29_ToggleFavoritePinDeleteAndInspectRecord() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+        vm.setSheetHostMounted(true)
+
+        vm.toggleFavoriteSpecimen("frozen_grape")
+        XCTAssertTrue(vm.entitlements.favoriteSpecimenIDs.contains("frozen_grape"))
+
+        for _ in 0..<12 {
+            vm.triggerPrimaryAction()
+            if vm.session.isDestroyed { break }
+        }
+        let rec = try XCTUnwrap(vm.latestRecord)
+
+        vm.togglePinRecord(id: rec.id)
+        XCTAssertTrue(try XCTUnwrap(vm.crushRecords.first(where: { $0.id == rec.id })).isPinnedFavorite)
+
+        vm.inspectRecord(rec)
+        XCTAssertEqual(vm.latestRecord?.id, rec.id)
+
+        vm.deleteRecord(id: rec.id)
+        XCTAssertTrue(vm.crushRecords.isEmpty)
+    }
+
+    @MainActor
+    func testViewModel_30_ResetAllProgressPreservesPurchasedEntitlements() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+
+        vm.grantLocalTestEntitlement(productID: "com.kzg.nienie.item.lavender_artisan_soap")
+        for _ in 0..<12 {
+            vm.triggerPrimaryAction()
+            if vm.session.isDestroyed { break }
+        }
+        XCTAssertEqual(vm.totalCrushes, 1)
+
+        vm.resetAllProgress(preservePurchases: true)
+        XCTAssertEqual(vm.totalCrushes, 0)
+        XCTAssertTrue(vm.crushRecords.isEmpty)
+        let soap = try XCTUnwrap(NieNieCatalog.specimen(id: "lavender_artisan_soap"))
+        XCTAssertTrue(vm.isSpecimenUnlocked(soap))
+    }
+
+    @MainActor
+    func testViewModel_31_MakeSceneSnapshotReflectsSessionAndJarHexes() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+
+        for _ in 0..<12 {
+            vm.triggerPrimaryAction()
+            if vm.session.isDestroyed { break }
+        }
+
+        let snap = vm.makeSceneSnapshot(isDarkTheme: true)
+        XCTAssertEqual(snap.specimen.id, "frozen_grape")
+        XCTAssertEqual(snap.studio, .midnightSlate)
+        XCTAssertTrue(snap.isDarkTheme)
+        XCTAssertTrue(snap.isDestroyed)
+        XCTAssertEqual(snap.completedJarCount, 1)
+        XCTAssertFalse(snap.jarSpecimenHexes.isEmpty)
+    }
+
+    @MainActor
+    func testViewModel_32_HandleScenePhaseBackgroundPausesAndActiveResumes() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+
+        vm.handleScenePhase(.background)
+        XCTAssertTrue(vm.isScenePaused)
+
+        vm.handleScenePhase(.active)
+        XCTAssertFalse(vm.isScenePaused)
+    }
+
+    @MainActor
+    func testViewModel_33_PreviewBinauralPulseAndDismissToastAndExports() throws {
+        let dir = try makeTempDirectory()
+        let vm = NieNieViewModel(storageDirectory: dir, enableHardwareAudio: false)
+        vm.previewBinauralPulse()
+        vm.toastBanner = "Unlocked"
+        vm.dismissToast()
+        XCTAssertNil(vm.toastBanner)
+
+        XCTAssertEqual(vm.formattedAllAccessPrice(), "$4.99")
+        let soap = try XCTUnwrap(NieNieCatalog.specimen(id: "lavender_artisan_soap"))
+        XCTAssertEqual(vm.formattedPrice(for: soap), "$0.99")
+
+        let journalMD = vm.exportJournalMarkdown()
+        XCTAssertFalse(journalMD.isEmpty)
+        let sessionMD = vm.exportSessionMarkdown()
+        XCTAssertFalse(sessionMD.isEmpty)
+    }
+
+    @MainActor
+    func testStoreManager_34_InitZeroNetworkAndFallbackFormattedPricesAndUnknownSKU() async {
+        let manager = NieNieStoreManager()
+        XCTAssertTrue(manager.productsByID.isEmpty)
+        XCTAssertFalse(manager.isLoadingProducts)
+        XCTAssertFalse(manager.isPurchasing)
+        XCTAssertNil(manager.lastErrorMessage)
+
+        XCTAssertEqual(manager.formattedPrice(for: "com.kzg.nienie.item.lavender_artisan_soap", fallbackUSD: 0.99), "$0.99")
+        XCTAssertEqual(manager.formattedPrice(for: NieNieCatalog.allAccessProductID, fallbackUSD: 4.99), "$4.99")
+
+        let outcome = await manager.purchase(productID: "com.kzg.nienie.unknown.product")
+        if case .failed = outcome {
+            XCTAssertNotNil(manager.lastErrorMessage)
+        } else {
+            XCTFail("Expected unknown SKU purchase to return .failed")
+        }
+        manager.stopTransactionListener()
+    }
+
+    @MainActor
+    func testHaptics_35_SimulatorSafeAllTenFeedbackMethodsAndToggle() {
+        let engine = NieNieHapticsEngine.shared
+        let original = engine.isEnabled
+        defer { engine.isEnabled = original }
+
+        engine.isEnabled = true
+        engine.warmUpIfSupported()
+        engine.playStressTick(intensity: 0.45)
+        engine.playStressTick(intensity: .nan)
+        engine.playCrackSnap(hardness: 0.85)
+        engine.playShatterBurst(intensity: 0.95)
+        engine.playKnifeSliceGrain(resistance: 0.65)
+        engine.playCarveCurlTick()
+        engine.playBrassTap(hardness: 0.90)
+        engine.playRollerRumbleTick(intensity: 0.60)
+        engine.playBubblePop(pitchNorm: 0.55)
+        engine.playUnlockChime()
+        engine.playSelection()
+        engine.pauseForBackground()
+
+        engine.isEnabled = false
+        engine.playSelection()
+        XCTAssertFalse(engine.isEnabled)
+    }
+
+    func testWCAG_36_StudioObsidianDarkPrimaryAndSecondaryInksMeetAAAndAAA() {
+        let p = NieNiePalette.studioObsidian
+        let primaryCanvas = wcagContrastRatio(foreground: p.inkPrimary, background: p.canvas, canvasFallback: p.canvas, isDark: true)
+        let primaryCard = wcagContrastRatio(foreground: p.inkPrimary, background: p.card, canvasFallback: p.canvas, isDark: true)
+        let primaryElevated = wcagContrastRatio(foreground: p.inkPrimary, background: p.surfaceElevated, canvasFallback: p.canvas, isDark: true)
+        let secondaryCanvas = wcagContrastRatio(foreground: p.inkSecondary, background: p.canvas, canvasFallback: p.canvas, isDark: true)
+        let secondaryCard = wcagContrastRatio(foreground: p.inkSecondary, background: p.card, canvasFallback: p.canvas, isDark: true)
+        let mutedCanvas = wcagContrastRatio(foreground: p.inkMuted, background: p.canvas, canvasFallback: p.canvas, isDark: true)
+        let mutedCard = wcagContrastRatio(foreground: p.inkMuted, background: p.card, canvasFallback: p.canvas, isDark: true)
+
+        XCTAssertGreaterThanOrEqual(primaryCanvas, 7.0)
+        XCTAssertGreaterThanOrEqual(primaryCard, 7.0)
+        XCTAssertGreaterThanOrEqual(primaryElevated, 7.0)
+        XCTAssertGreaterThanOrEqual(secondaryCanvas, 4.5)
+        XCTAssertGreaterThanOrEqual(secondaryCard, 4.5)
+        XCTAssertGreaterThanOrEqual(mutedCanvas, 4.5)
+        XCTAssertGreaterThanOrEqual(mutedCard, 4.5)
+    }
+
+    func testWCAG_37_StudioObsidianDarkSemanticTextAccentsMeetAA() {
+        let p = NieNiePalette.studioObsidian
+        let goldCard = wcagContrastRatio(foreground: p.accentGoldText, background: p.card, canvasFallback: p.canvas, isDark: true)
+        let cyanCard = wcagContrastRatio(foreground: p.frostCyanText, background: p.card, canvasFallback: p.canvas, isDark: true)
+        let jadeCard = wcagContrastRatio(foreground: p.mintJadeText, background: p.card, canvasFallback: p.canvas, isDark: true)
+        let rubyCard = wcagContrastRatio(foreground: p.rubyCoral, background: p.card, canvasFallback: p.canvas, isDark: true)
+        let goldCTA = wcagContrastRatio(foreground: p.accentGoldInk, background: p.accentGold, canvasFallback: p.canvas, isDark: true)
+
+        XCTAssertGreaterThanOrEqual(goldCard, 4.5)
+        XCTAssertGreaterThanOrEqual(cyanCard, 4.5)
+        XCTAssertGreaterThanOrEqual(jadeCard, 4.5)
+        XCTAssertGreaterThanOrEqual(rubyCard, 4.5)
+        XCTAssertGreaterThanOrEqual(goldCTA, 4.5)
+    }
+
+    func testWCAG_38_CarraraAtelierLightPrimaryAndSecondaryInksMeetAAAndAAA() {
+        let p = NieNiePalette.carraraAtelier
+        let primaryCanvas = wcagContrastRatio(foreground: p.inkPrimary, background: p.canvas, canvasFallback: p.canvas, isDark: false)
+        let primaryCard = wcagContrastRatio(foreground: p.inkPrimary, background: p.card, canvasFallback: p.canvas, isDark: false)
+        let primaryElevated = wcagContrastRatio(foreground: p.inkPrimary, background: p.surfaceElevated, canvasFallback: p.canvas, isDark: false)
+        let secondaryCanvas = wcagContrastRatio(foreground: p.inkSecondary, background: p.canvas, canvasFallback: p.canvas, isDark: false)
+        let secondaryCard = wcagContrastRatio(foreground: p.inkSecondary, background: p.card, canvasFallback: p.canvas, isDark: false)
+        let mutedCanvas = wcagContrastRatio(foreground: p.inkMuted, background: p.canvas, canvasFallback: p.canvas, isDark: false)
+        let mutedCard = wcagContrastRatio(foreground: p.inkMuted, background: p.card, canvasFallback: p.canvas, isDark: false)
+
+        XCTAssertGreaterThanOrEqual(primaryCanvas, 7.0)
+        XCTAssertGreaterThanOrEqual(primaryCard, 7.0)
+        XCTAssertGreaterThanOrEqual(primaryElevated, 7.0)
+        XCTAssertGreaterThanOrEqual(secondaryCanvas, 4.5)
+        XCTAssertGreaterThanOrEqual(secondaryCard, 4.5)
+        XCTAssertGreaterThanOrEqual(mutedCanvas, 4.5)
+        XCTAssertGreaterThanOrEqual(mutedCard, 4.5)
+    }
+
+    func testWCAG_39_CarraraAtelierLightSemanticTextAccentsMeetAA() {
+        let p = NieNiePalette.carraraAtelier
+        let goldCard = wcagContrastRatio(foreground: p.accentGoldText, background: p.card, canvasFallback: p.canvas, isDark: false)
+        let cyanCard = wcagContrastRatio(foreground: p.frostCyanText, background: p.card, canvasFallback: p.canvas, isDark: false)
+        let jadeCard = wcagContrastRatio(foreground: p.mintJadeText, background: p.card, canvasFallback: p.canvas, isDark: false)
+        let rubyCard = wcagContrastRatio(foreground: p.rubyCoral, background: p.card, canvasFallback: p.canvas, isDark: false)
+        let goldCTA = wcagContrastRatio(foreground: p.accentGoldInk, background: p.accentGold, canvasFallback: p.canvas, isDark: false)
+
+        XCTAssertGreaterThanOrEqual(goldCard, 4.5)
+        XCTAssertGreaterThanOrEqual(cyanCard, 4.5)
+        XCTAssertGreaterThanOrEqual(jadeCard, 4.5)
+        XCTAssertGreaterThanOrEqual(rubyCard, 4.5)
+        XCTAssertGreaterThanOrEqual(goldCTA, 3.0)
+    }
+
+    func testWCAG_40_MeterWellInksMeetAAAContrastInBothThemes() {
+        for palette in [NieNiePalette.studioObsidian, NieNiePalette.carraraAtelier] {
+            let hero = wcagContrastRatio(
+                foreground: palette.meterInk,
+                background: palette.meterWellSurface,
+                canvasFallback: palette.canvas,
+                isDark: palette.isDark
+            )
+            let muted = wcagContrastRatio(
+                foreground: palette.meterMuted,
+                background: palette.meterWellSurface,
+                canvasFallback: palette.canvas,
+                isDark: palette.isDark
+            )
+            XCTAssertGreaterThanOrEqual(hero, 7.0)
+            XCTAssertGreaterThanOrEqual(muted, 4.5)
+        }
+    }
+
+    @MainActor
+    func testCardRenderer_41_DarkZHProducesValid1080x1350PNG() throws {
+        let record = makeSampleRecord(specimenID: "frozen_grape", tool: .pinchCrush, studio: .midnightSlate, tingleScore: 96, comboPeak: 21)
+        let data = try XCTUnwrap(
+            NieNieCardRenderer.renderSessionCardPNG(
+                record: record,
+                specimen: NieNieCatalog.defaultSpecimen,
+                language: .zhHans,
+                isDarkTheme: true
+            )
+        )
+        XCTAssertGreaterThan(data.count, 5000)
+        let dims = try XCTUnwrap(parsePNGDimensions(data))
+        XCTAssertEqual(dims.width, 1080)
+        XCTAssertEqual(dims.height, 1350)
+    }
+
+    @MainActor
+    func testCardRenderer_42_DarkENProducesValid1080x1350PNG() throws {
+        let ice = try XCTUnwrap(NieNieCatalog.specimen(id: "crystal_ice_cube"))
+        let record = makeSampleRecord(specimenID: ice.id, tool: .brassSpoon, studio: .velvetBooth, tingleScore: 94, comboPeak: 15)
+        let data = try XCTUnwrap(
+            NieNieCardRenderer.renderSessionCardPNG(
+                record: record,
+                specimen: ice,
+                language: .en,
+                isDarkTheme: true
+            )
+        )
+        let dims = try XCTUnwrap(parsePNGDimensions(data))
+        XCTAssertEqual(dims.width, 1080)
+        XCTAssertEqual(dims.height, 1350)
+    }
+
+    @MainActor
+    func testCardRenderer_43_LightZHProducesValid1080x1350PNG() throws {
+        let soap = try XCTUnwrap(NieNieCatalog.specimen(id: "lavender_artisan_soap"))
+        let record = makeSampleRecord(specimenID: soap.id, tool: .carvingBlade, studio: .patisserieMarble, tingleScore: 92, comboPeak: 14)
+        let data = try XCTUnwrap(
+            NieNieCardRenderer.renderSessionCardPNG(
+                record: record,
+                specimen: soap,
+                language: .zhHans,
+                isDarkTheme: false
+            )
+        )
+        let dims = try XCTUnwrap(parsePNGDimensions(data))
+        XCTAssertEqual(dims.width, 1080)
+        XCTAssertEqual(dims.height, 1350)
+    }
+
+    @MainActor
+    func testCardRenderer_44_LightENProducesValid1080x1350PNG() throws {
+        let honeycomb = try XCTUnwrap(NieNieCatalog.specimen(id: "raw_honeycomb"))
+        let record = makeSampleRecord(specimenID: honeycomb.id, tool: .hinokiKnife, studio: .kyotoHinoki, tingleScore: 95, comboPeak: 16, slicesCompleted: 8)
+        let data = try XCTUnwrap(
+            NieNieCardRenderer.renderSessionCardPNG(
+                record: record,
+                specimen: honeycomb,
+                language: .en,
+                isDarkTheme: false
+            )
+        )
+        let dims = try XCTUnwrap(parsePNGDimensions(data))
+        XCTAssertEqual(dims.width, 1080)
+        XCTAssertEqual(dims.height, 1350)
+    }
+
+    @MainActor
+    func testCardRenderer_45_RenderSessionCardImageMatchesExactPixelSizeAndTransferable() throws {
+        let foam = try XCTUnwrap(NieNieCatalog.specimen(id: "floral_dry_foam"))
+        let record = makeSampleRecord(specimenID: foam.id, tool: .pinchCrush, studio: .midnightSlate, tingleScore: 98)
+        let image = try XCTUnwrap(
+            NieNieCardRenderer.renderSessionCardImage(
+                record: record,
+                specimen: foam,
+                language: .en,
+                isDarkTheme: true
+            )
+        )
+        let cg = try XCTUnwrap(image.cgImage)
+        XCTAssertEqual(cg.width, 1080)
+        XCTAssertEqual(cg.height, 1350)
+
+        let png = try XCTUnwrap(
+            NieNieCardRenderer.renderSessionCardPNG(
+                record: record,
+                specimen: foam,
+                language: .en,
+                isDarkTheme: true
+            )
+        )
+        let item = NieNieMonographPNGItem(data: png, filename: "nienie_monograph.png")
+        XCTAssertEqual(item.filename, "nienie_monograph.png")
+        XCTAssertEqual(item.data.count, png.count)
+    }
+
+    func testCardRenderer_46_RenderSingleSessionMarkdownContainsFrontmatterAndMetrics() throws {
+        let grape = NieNieCatalog.defaultSpecimen
+        let record = makeSampleRecord(specimenID: grape.id, tool: .pinchCrush, studio: .midnightSlate, tingleScore: 93, comboPeak: 19)
+
+        let zhMD = NieNieCardRenderer.renderSingleSessionMarkdown(record: record, specimen: grape, language: .zhHans)
+        let enMD = NieNieCardRenderer.renderSingleSessionMarkdown(record: record, specimen: grape, language: .en)
+
+        XCTAssertTrue(zhMD.contains("---"))
+        XCTAssertTrue(zhMD.contains(grape.nameZH))
+        XCTAssertTrue(zhMD.contains("93"))
+
+        XCTAssertTrue(enMD.contains("---"))
+        XCTAssertTrue(enMD.contains(grape.nameEN))
+        XCTAssertTrue(enMD.contains("93"))
+    }
+
+    func testCardRenderer_47_RenderJournalMarkdownHandlesPopulatedAndEmptyLists() {
+        let emptyZH = NieNieCardRenderer.renderJournalMarkdown(records: [], language: .zhHans)
+        let emptyEN = NieNieCardRenderer.renderJournalMarkdown(records: [], language: .en)
+        XCTAssertFalse(emptyZH.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        XCTAssertFalse(emptyEN.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+        let populated = NieNieCardRenderer.renderJournalMarkdown(
+            records: [
+                makeSampleRecord(specimenID: "frozen_grape", tingleScore: 95),
+                makeSampleRecord(specimenID: "raw_honeycomb", tool: .hinokiKnife, studio: .kyotoHinoki, tingleScore: 91)
+            ],
+            language: .en
+        )
+        XCTAssertTrue(populated.contains("Frosted Emerald Grape"))
+        XCTAssertTrue(populated.contains("Raw Golden Honeycomb"))
+        XCTAssertTrue(populated.contains("95"))
+    }
+
+    func testLocalization_48_AllNamespacesReturnNonEmptyZHAndENStrings() {
+        for lang in [NieNieLanguage.zhHans, NieNieLanguage.en] {
+            XCTAssertFalse(NieNieL10n.Brand.appTitle(lang).isEmpty)
+            XCTAssertFalse(NieNieL10n.Vault.title(lang).isEmpty)
+            XCTAssertFalse(NieNieL10n.IAP.vaultPassTitle(lang).isEmpty)
+            XCTAssertFalse(NieNieL10n.Acoustics.sectionTitle(lang).isEmpty)
+            XCTAssertFalse(NieNieL10n.Settings.title(lang).isEmpty)
+            XCTAssertFalse(NieNieL10n.Achievements.title(lang).isEmpty)
+            XCTAssertFalse(NieNieL10n.Export.title(lang).isEmpty)
+            XCTAssertFalse(NieNieL10n.Changelog.title(lang).isEmpty)
+            for tool in TactileTool.allCases {
+                XCTAssertFalse(NieNieL10n.Tools.toolTitle(for: tool.rawValue, lang).isEmpty)
+            }
+            for family in SpecimenFamily.allCases {
+                XCTAssertFalse(NieNieL10n.Families.familyTitle(for: family.rawValue, lang).isEmpty)
+            }
+            for studio in StudioEnvironment.allCases {
+                XCTAssertFalse(NieNieL10n.Studios.studioTitle(for: studio.rawValue, lang).isEmpty)
+            }
+            for achievement in NieNieAchievement.allCases {
+                XCTAssertFalse(NieNieL10n.Achievements.title(for: achievement.rawValue, lang).isEmpty)
+            }
+        }
+        XCTAssertEqual(NieNieLanguage.zhHans.toggled, .en)
+        XCTAssertEqual(NieNieLanguage.en.toggled, .zhHans)
+    }
+
+    func testTheme_49_ResolvedPaletteMatchesLightDarkAndSystemColorSchemes() {
+        XCTAssertEqual(NieNiePalette.resolved(mode: .dark, systemScheme: .light), .studioObsidian)
+        XCTAssertEqual(NieNiePalette.resolved(mode: .light, systemScheme: .dark), .carraraAtelier)
+        XCTAssertEqual(NieNiePalette.resolved(mode: .system, systemScheme: .dark), .studioObsidian)
+        XCTAssertEqual(NieNiePalette.resolved(mode: .system, systemScheme: .light), .carraraAtelier)
+        XCTAssertEqual(NieNieThemeMode.dark.preferredColorScheme, .dark)
+        XCTAssertEqual(NieNieThemeMode.light.preferredColorScheme, .light)
+        XCTAssertNil(NieNieThemeMode.system.preferredColorScheme)
+    }
+
+    @MainActor
+    func testSceneController_50_AppliesAllFourStudiosAndAllSixToolRigs() {
+        let controller = NieNieSceneController()
+        let tools = TactileTool.allCases
+        for (idx, studio) in StudioEnvironment.allCases.enumerated() {
+            let tool = tools[idx % tools.count]
+            let snapshot = NieNieSceneStateSnapshot(
+                specimen: NieNieCatalog.defaultSpecimen,
+                activeTool: tool,
+                studio: studio,
+                qualityTier: .eco30,
+                isDarkTheme: idx % 2 == 0,
+                stressFraction: 0.35,
+                fractureProgress: 0.35,
+                crackCount: 2,
+                slicesCompleted: 0,
+                shavingsCurled: 0,
+                cellsPopped: 0,
+                totalCells: 1,
+                poppedMask: [false],
+                isDestroyed: false,
+                fingerX: 0.1,
+                fingerY: -0.1,
+                isInteracting: true,
+                slowMoFactor: 1.0,
+                burstCounter: idx,
+                lastImpulseKindRaw: TactileImpulseEvent.Kind.microCrack.rawValue,
+                lastImpulseIntensity: 0.65,
+                completedJarCount: idx,
+                jarSpecimenHexes: [0x5C9E62, 0xD4922A]
+            )
+            controller.apply(snapshot: snapshot)
+            XCTAssertEqual(controller.currentSnapshot?.studio, studio)
+            XCTAssertEqual(controller.currentSnapshot?.activeTool, tool)
+        }
+        controller.stopDisplayLink()
+    }
+
+    @MainActor
+    func testSceneController_51_SpawnsDebrisOnShatterAndStepsPhysicsCleanly() throws {
+        let controller = NieNieSceneController()
+        let bubble = try XCTUnwrap(NieNieCatalog.specimen(id: "tactile_bubble_wrap"))
+        let mid = NieNieSceneStateSnapshot(
+            specimen: bubble,
+            activeTool: .burstPop,
+            studio: .velvetBooth,
+            qualityTier: .eco30,
+            isDarkTheme: true,
+            stressFraction: 0.40,
+            fractureProgress: 0.40,
+            crackCount: 0,
+            slicesCompleted: 0,
+            shavingsCurled: 0,
+            cellsPopped: 5,
+            totalCells: 25,
+            poppedMask: Array(repeating: true, count: 5) + Array(repeating: false, count: 20),
+            isDestroyed: false,
+            fingerX: -0.2,
+            fingerY: 0.2,
+            isInteracting: true,
+            slowMoFactor: 1.0,
+            burstCounter: 1,
+            lastImpulseKindRaw: TactileImpulseEvent.Kind.cellPop.rawValue,
+            lastImpulseIntensity: 0.75,
+            completedJarCount: 2,
+            jarSpecimenHexes: [0x5C9E62, 0xB8E2F2]
+        )
+        controller.apply(snapshot: mid)
+
+        var shattered = mid
+        shattered.isDestroyed = true
+        shattered.stressFraction = 1.0
+        shattered.fractureProgress = 1.0
+        shattered.cellsPopped = 25
+        shattered.poppedMask = Array(repeating: true, count: 25)
+        shattered.slowMoFactor = 0.35
+        shattered.burstCounter = 2
+        shattered.lastImpulseKindRaw = TactileImpulseEvent.Kind.shatter.rawValue
+        shattered.lastImpulseIntensity = 0.96
+        controller.apply(snapshot: shattered)
+
+        XCTAssertGreaterThan(controller.activeDebrisCount, 0)
+        for _ in 0..<10 {
+            controller.stepSimulation(dt: 1.0 / 60.0)
+        }
+        controller.stopDisplayLink()
+    }
+
+    @MainActor
+    func testSceneController_52_CameraOrbitResetAndPausedGovernance() {
+        let controller = NieNieSceneController()
+        controller.orbitCamera(deltaYaw: 0.35, deltaPitch: 0.15)
+        controller.stepSimulation(dt: 0.05)
+        controller.resetCamera(animated: false)
+        controller.applyPausedState(true)
+        XCTAssertTrue(controller.isPaused)
+        controller.applyPausedState(false)
+        XCTAssertFalse(controller.isPaused)
+        controller.detach()
+    }
+}

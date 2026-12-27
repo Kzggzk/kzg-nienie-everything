@@ -1,0 +1,545 @@
+{
+  "appPolicies" : {
+    "eula" : "",
+    "policies" : [
+      {
+        "locale" : "en_US",
+        "policyText" : "",
+        "policyURL" : "https://kzggzk.github.io/kzg-apps-legal/nienie/privacy.html"
+      },
+      {
+        "locale" : "zh_CN",
+        "policyText" : "",
+        "policyURL" : "https://kzggzk.github.io/kzg-apps-legal/nienie/privacy.html"
+      }
+    ]
+  },
+  "identifier" : "D7B4A912-8C31-4E56-9A0B-202600000001",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740880001",
+      "localizations" : [
+        {
+          "description" : "Unlock 3D Frozen Strawberry crisp frost-shell ASMR.",
+          "displayName" : "Frozen Strawberry",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "永久解锁3D冰冻草莓，体验寒霜脆壳与多汁碎裂声学。",
+          "displayName" : "冰冻草莓",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.item.frozen_strawberry",
+      "referenceName" : "Frozen Strawberry",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740880002",
+      "localizations" : [
+        {
+          "description" : "Unlock 3D Frozen Blueberry Cluster popping frost ASMR.",
+          "displayName" : "Frozen Blueberry Cluster",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "永久解锁3D冰冻蓝莓串，逐颗捏爆细腻冰霜脆壳。",
+          "displayName" : "冰冻蓝莓串",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.item.frozen_blueberry_cluster",
+      "referenceName" : "Frozen Blueberry Cluster",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740880003",
+      "localizations" : [
+        {
+          "description" : "Unlock 3D Frozen Passionfruit juicy crystalline crunch.",
+          "displayName" : "Frozen Passionfruit",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "永久解锁3D冰冻百香果，切开与捏碎清脆冰沙果籽。",
+          "displayName" : "冰冻百香果",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.item.frozen_passionfruit",
+      "referenceName" : "Frozen Passionfruit",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740880004",
+      "localizations" : [
+        {
+          "description" : "Unlock 3D Arctic Icicle Prism glacial chime shatter.",
+          "displayName" : "Arctic Icicle Prism",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "永久解锁3D极地冰棱柱，感受清冽空灵的高频冰晶碎裂。",
+          "displayName" : "极地冰棱柱",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.item.arctic_icicle_prism",
+      "referenceName" : "Arctic Icicle Prism",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740880005",
+      "localizations" : [
+        {
+          "description" : "Unlock 3D Frozen Honey Jelly chewy snap & squelch ASMR.",
+          "displayName" : "Frozen Honey Jelly",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "永久解锁3D冰冻蜂蜜果冻，冰脆拉丝与黏稠挤压音效。",
+          "displayName" : "冰冻蜂蜜果冻",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.item.frozen_honey_jelly",
+      "referenceName" : "Frozen Honey Jelly",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740880006",
+      "localizations" : [
+        {
+          "description" : "Unlock 3D Kohakutou Sugar Crystal brittle jewel snap.",
+          "displayName" : "Kohakutou Crystal",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "永久解锁3D琥珀糖结晶，外脆内软的糖晶碎裂双耳声学。",
+          "displayName" : "琥珀糖结晶",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.item.kohakutou_crystal",
+      "referenceName" : "Kohakutou Crystal",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740880007",
+      "localizations" : [
+        {
+          "description" : "Unlock 3D Caramel Macaron delicate shell crunch ASMR.",
+          "displayName" : "Caramel Macaron",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "永久解锁3D焦糖马卡龙，酥脆杏仁薄壳轻压崩裂体验。",
+          "displayName" : "焦糖马卡龙",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.item.caramel_macaron",
+      "referenceName" : "Caramel Macaron",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740880008",
+      "localizations" : [
+        {
+          "description" : "Unlock 3D Flaky Croissant multi-layer crust crackle.",
+          "displayName" : "Flaky Croissant",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "永久解锁3D酥皮可颂，多层黄油脆壳绵密碎裂声。",
+          "displayName" : "酥皮可颂",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.item.flaky_croissant",
+      "referenceName" : "Flaky Croissant",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740880009",
+      "localizations" : [
+        {
+          "description" : "Unlock 3D Dark Cacao Crunch tempered chocolate snap.",
+          "displayName" : "Dark Cacao Crunch",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "永久解锁3D黑巧脆砖，体验85%醇厚黑巧清脆折断声。",
+          "displayName" : "黑巧脆砖",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.item.dark_cacao_crunch",
+      "referenceName" : "Dark Cacao Crunch",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740880010",
+      "localizations" : [
+        {
+          "description" : "Unlock 3D Freeze-Dried Mango airy golden crisp ASMR.",
+          "displayName" : "Freeze-Dried Mango",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "永久解锁3D冻干芒果脆，轻盈疏松的干脆咬碎音效。",
+          "displayName" : "冻干芒果脆",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.item.freeze_dried_mango",
+      "referenceName" : "Freeze-Dried Mango",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740880011",
+      "localizations" : [
+        {
+          "description" : "Unlock 3D Gym Chalk Block dry bass crack & powder dust.",
+          "displayName" : "Gym Chalk Block",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "永久解锁3D镁粉健身块，体验厚实低频崩碎与细腻粉尘声。",
+          "displayName" : "镁粉健身块",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.item.gym_chalk_block",
+      "referenceName" : "Gym Chalk Block",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740880012",
+      "localizations" : [
+        {
+          "description" : "Unlock 3D Eggshell Porcelain vitreous chime shatter.",
+          "displayName" : "Eggshell Porcelain",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "永久解锁3D薄胎蛋壳瓷，感受清脆瓷片敲击与裂纹回响。",
+          "displayName" : "薄胎蛋壳瓷",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.item.eggshell_porcelain",
+      "referenceName" : "Eggshell Porcelain",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740880013",
+      "localizations" : [
+        {
+          "description" : "Unlock 3D Rose Quartz Geode crystalline mineral cleave.",
+          "displayName" : "Rose Quartz Geode",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "永久解锁3D粉晶原石晶洞，体验矿物解理清亮共鸣音效。",
+          "displayName" : "粉晶原石晶洞",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.item.rose_quartz_geode",
+      "referenceName" : "Rose Quartz Geode",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740880014",
+      "localizations" : [
+        {
+          "description" : "Unlock 3D Wet Terracotta Clay soft earthy slice & roll.",
+          "displayName" : "Wet Terracotta Clay",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "永久解锁3D湿润陶土块，畅享丝滑切片与柔和碾压手感。",
+          "displayName" : "湿润陶土块",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.item.wet_terracotta_clay",
+      "referenceName" : "Wet Terracotta Clay",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740880015",
+      "localizations" : [
+        {
+          "description" : "Unlock 3D Lavender Artisan Soap crisp curl carving.",
+          "displayName" : "Lavender Artisan Soap",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "永久解锁3D薰衣草手工皂，沉浸式薄刃切皂卷屑声学。",
+          "displayName" : "薰衣草手工皂",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.item.lavender_artisan_soap",
+      "referenceName" : "Lavender Artisan Soap",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740880016",
+      "localizations" : [
+        {
+          "description" : "Unlock 3D Chilled Cucumber juicy hinoki-board slicing.",
+          "displayName" : "Chilled Cucumber",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "永久解锁3D冰镇脆黄瓜，爽脆水润切片与桧木砧板回响。",
+          "displayName" : "冰镇脆黄瓜",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.item.chilled_cucumber",
+      "referenceName" : "Chilled Cucumber",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740880017",
+      "localizations" : [
+        {
+          "description" : "Unlock 3D Honeycrisp Apple crisp orchard snap & slice.",
+          "displayName" : "Honeycrisp Apple",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "永久解锁3D蜜脆冰糖苹果，体验清脆果肉切分与爆汁声。",
+          "displayName" : "蜜脆冰糖苹果",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.item.honeycrisp_apple",
+      "referenceName" : "Honeycrisp Apple",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740880018",
+      "localizations" : [
+        {
+          "description" : "Unlock 3D Dried Lotus Pod hollow botanical pop ASMR.",
+          "displayName" : "Dried Lotus Pod",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "永久解锁3D干莲蓬空壳，逐粒轻压清脆干燥植物壳响。",
+          "displayName" : "干莲蓬空壳",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.item.dried_lotus_pod",
+      "referenceName" : "Dried Lotus Pod",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740880019",
+      "localizations" : [
+        {
+          "description" : "Unlock 3D Roasted Macadamia dense nut shell crack ASMR.",
+          "displayName" : "Roasted Macadamia",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "永久解锁3D炭烤夏威夷果，厚实果壳干脆敲裂解压音效。",
+          "displayName" : "炭烤夏威夷果",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.item.roasted_macadamia",
+      "referenceName" : "Roasted Macadamia",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740880020",
+      "localizations" : [
+        {
+          "description" : "Unlock 3D Molten Wax Seal velvety carving & wax snap.",
+          "displayName" : "Molten Wax Seal",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "永久解锁3D熔融火漆印章，温润封蜡雕刻与脆裂手感。",
+          "displayName" : "熔融火漆印章",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.item.molten_wax_seal",
+      "referenceName" : "Molten Wax Seal",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740880021",
+      "localizations" : [
+        {
+          "description" : "Unlock 3D Crunchy Floam Slime dense micro-bead pops.",
+          "displayName" : "Crunchy Floam Slime",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "永久解锁3D脆珠起泡泥，密集脆珠揉捏与连续爆破音效。",
+          "displayName" : "脆珠起泡泥",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.item.crunchy_floam_slime",
+      "referenceName" : "Crunchy Floam Slime",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6740880022",
+      "localizations" : [
+        {
+          "description" : "Unlock 3D Floral Dry Foam viral micro-pore crackle.",
+          "displayName" : "Floral Dry Foam",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "永久解锁3D干花泥解压砖，经典爆款微孔沙沙碾碎声学。",
+          "displayName" : "干花泥解压砖",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.item.floral_dry_foam",
+      "referenceName" : "Floral Dry Foam",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "4.99",
+      "familyShareable" : false,
+      "internalID" : "6740880023",
+      "localizations" : [
+        {
+          "description" : "One-time unlock for all 22 premium 3D ASMR specimens.",
+          "displayName" : "Complete Vault Pass",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "一次性永久解锁全部22款尊享3D ASMR标本，无任何订阅。",
+          "displayName" : "全馆典藏通行证",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.kzg.nienie.vault.all",
+      "referenceName" : "Complete Vault Pass",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "6740880000",
+    "_developerTeamID" : "M28HS2882B",
+    "_failTransactionsEnabled" : false,
+    "_lastSynchronizedDate" : 788544000.0,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Load Products"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Purchase"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Verification"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "App Store Sync"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Subscription Status"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "App Transaction"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Manage Subscriptions Sheet"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Refund Request Sheet"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Offer Code Redeem Sheet"
+      }
+    ]
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}
