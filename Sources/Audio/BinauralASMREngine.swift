@@ -1665,7 +1665,7 @@ fileprivate struct BinauralDSPKernel {
                 sampleRate: sampleRate
             )
         )
-        let dustBoost = isShatter ? 0.95 : (dustCount > 4 ? 0.70 : 0.45)
+        let dustBoost: Float = isShatter ? 0.95 : (dustCount > 4 ? 0.70 : 0.45)
         triggerCloudTail(profileIndex: 4, energy: dustBoost * amp, pan: pan, hardness: hardness, wetness: 0.0)
     }
 
