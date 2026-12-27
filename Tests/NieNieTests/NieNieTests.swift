@@ -4116,10 +4116,11 @@ final class NieNieTests: XCTestCase {
         vm.startPlaylist(.frostChill)
         XCTAssertEqual(vm.selectedSpecimen.id, "frozen_grape")
 
-        // Build combo on frozen_grape
-        for _ in 0..<4 {
+        // Build combo on frozen_grape without triggering shatter auto-advance
+        for _ in 0..<2 {
             vm.triggerPrimaryAction()
         }
+        XCTAssertEqual(vm.selectedSpecimen.id, "frozen_grape")
         let comboBeforeAdvance = vm.session.comboCount
         XCTAssertGreaterThan(comboBeforeAdvance, 0)
 
