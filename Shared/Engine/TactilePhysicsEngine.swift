@@ -796,12 +796,13 @@ public enum TactilePhysicsEngine: Sendable {
         let comboNorm = min(1.0, Double(max(0, state.comboCount)) / 12.0)
         let comboPoints = comboNorm * 22.0
 
-        let tactileEvents = Double(
-            max(0, state.crackCount)
-                + (max(0, state.slicesCompleted) * 2)
-                + (max(0, state.shavingsCurled) * 2)
-                + max(0, state.cellsPopped)
-        )
+        let cracksCount: Int = Swift.max(0, state.crackCount)
+        let slicesWeight: Int = Swift.max(0, state.slicesCompleted) * 2
+        let curlsWeight: Int = Swift.max(0, state.shavingsCurled) * 2
+        let popsCount: Int = Swift.max(0, state.cellsPopped)
+        let eventSumA: Int = cracksCount + slicesWeight
+        let eventSumB: Int = curlsWeight + popsCount
+        let tactileEvents: Double = Double(eventSumA + eventSumB)
         let richnessNorm = min(1.0, tactileEvents / 14.0)
         let richnessPoints = richnessNorm * 16.0
 
@@ -809,7 +810,10 @@ public enum TactilePhysicsEngine: Sendable {
         let peakAudioPoints = clamped(state.peakDecibelNorm, min: 0.0, max: 1.0) * 4.5
         let materialSynergy = specimen.supportedTools.contains(state.activeTool) ? 2.0 : 0.0
 
-        let total = progressPoints + destroyBonus + comboPoints + richnessPoints + stereoEngagement + peakAudioPoints + materialSynergy
+        let scoreA: Double = progressPoints + destroyBonus
+        let scoreB: Double = comboPoints + richnessPoints
+        let scoreC: Double = stereoEngagement + peakAudioPoints + materialSynergy
+        let total: Double = scoreA + scoreB + scoreC
         return Swift.min(100, Swift.max(0, Int(total.rounded())))
     }
 
