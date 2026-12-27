@@ -155,7 +155,7 @@ private final class SceneDisplayLinkProxy: NSObject {
     }
 }
 
-// MARK: - Procedural Studio Atmosphere Cache (Tiny IBL, Backdrop & Particle Maps)
+// MARK: - Procedural Studio Atmosphere Cache (Grounded IBL, Backdrop & Crisp Micro-Particle Sprites)
 
 @MainActor
 private enum StudioAtmosphereCache {
@@ -166,7 +166,8 @@ private enum StudioAtmosphereCache {
 
     private static var iblCache: [Key: UIImage] = [:]
     private static var backdropCache: [Key: UIImage] = [:]
-    private static var particleDiscImage: UIImage?
+    private static var softDustImage: UIImage?
+    private static var sparkleShardImage: UIImage?
 
     static func environmentMap(for studio: StudioEnvironment, isDark: Bool) -> UIImage {
         let key = Key(studio: studio, isDark: isDark)
@@ -189,20 +190,20 @@ private enum StudioAtmosphereCache {
     }
 
     static func softParticleImage() -> UIImage {
-        if let existing = particleDiscImage {
+        if let existing = softDustImage {
             return existing
         }
-        let size = CGSize(width: 32, height: 32)
+        let size = CGSize(width: 24, height: 24)
         let renderer = UIGraphicsImageRenderer(size: size)
         let image = renderer.image { ctx in
             let cg = ctx.cgContext
-            let center = CGPoint(x: 16, y: 16)
+            let center = CGPoint(x: 12, y: 12)
             let colors = [
-                UIColor(white: 1.0, alpha: 0.95).cgColor,
-                UIColor(white: 0.95, alpha: 0.55).cgColor,
+                UIColor(white: 1.0, alpha: 0.72).cgColor,
+                UIColor(white: 0.94, alpha: 0.32).cgColor,
                 UIColor(white: 0.90, alpha: 0.0).cgColor
             ] as CFArray
-            let locations: [CGFloat] = [0.0, 0.45, 1.0]
+            let locations: [CGFloat] = [0.0, 0.48, 1.0]
             if let gradient = CGGradient(
                 colorsSpace: CGColorSpaceCreateDeviceRGB(),
                 colors: colors,
@@ -213,12 +214,43 @@ private enum StudioAtmosphereCache {
                     startCenter: center,
                     startRadius: 0.5,
                     endCenter: center,
-                    endRadius: 15.0,
+                    endRadius: 11.0,
                     options: []
                 )
             }
         }
-        particleDiscImage = image
+        softDustImage = image
+        return image
+    }
+
+    /// Crisp faceted crystalline micro-droplet & frost glint sprite (eliminates oversized blurry snow blobs).
+    static func sparkleParticleImage() -> UIImage {
+        if let existing = sparkleShardImage {
+            return existing
+        }
+        let size = CGSize(width: 24, height: 24)
+        let renderer = UIGraphicsImageRenderer(size: size)
+        let image = renderer.image { ctx in
+            let cg = ctx.cgContext
+            let diamond = UIBezierPath()
+            diamond.move(to: CGPoint(x: 12, y: 2))
+            diamond.addLine(to: CGPoint(x: 17.5, y: 9.5))
+            diamond.addLine(to: CGPoint(x: 21, y: 12))
+            diamond.addLine(to: CGPoint(x: 15.5, y: 16.5))
+            diamond.addLine(to: CGPoint(x: 12, y: 22))
+            diamond.addLine(to: CGPoint(x: 7.5, y: 15.0))
+            diamond.addLine(to: CGPoint(x: 3, y: 12))
+            diamond.addLine(to: CGPoint(x: 8.5, y: 7.5))
+            diamond.close()
+
+            cg.setFillColor(UIColor(white: 1.0, alpha: 0.92).cgColor)
+            cg.addPath(diamond.cgPath)
+            cg.fillPath()
+
+            cg.setFillColor(UIColor(white: 1.0, alpha: 0.98).cgColor)
+            cg.fillEllipse(in: CGRect(x: 9.5, y: 9.5, width: 5.0, height: 5.0))
+        }
+        sparkleShardImage = image
         return image
     }
 
@@ -235,33 +267,33 @@ private enum StudioAtmosphereCache {
 
             switch studio {
             case .midnightSlate:
-                topColor = isDark ? UIColor(red: 0.24, green: 0.28, blue: 0.34, alpha: 1.0)
-                                  : UIColor(red: 0.52, green: 0.56, blue: 0.62, alpha: 1.0)
-                midColor = isDark ? UIColor(red: 0.09, green: 0.09, blue: 0.12, alpha: 1.0)
-                                  : UIColor(red: 0.28, green: 0.28, blue: 0.31, alpha: 1.0)
-                bottomColor = UIColor(red: 0.05, green: 0.05, blue: 0.06, alpha: 1.0)
-                softboxTint = UIColor(red: 0.88, green: 0.94, blue: 1.0, alpha: isDark ? 0.55 : 0.65)
+                topColor = isDark ? UIColor(red: 0.20, green: 0.24, blue: 0.30, alpha: 1.0)
+                                  : UIColor(red: 0.38, green: 0.42, blue: 0.48, alpha: 1.0)
+                midColor = isDark ? UIColor(red: 0.08, green: 0.09, blue: 0.11, alpha: 1.0)
+                                  : UIColor(red: 0.20, green: 0.21, blue: 0.24, alpha: 1.0)
+                bottomColor = UIColor(red: 0.04, green: 0.04, blue: 0.05, alpha: 1.0)
+                softboxTint = UIColor(red: 0.86, green: 0.93, blue: 1.0, alpha: isDark ? 0.46 : 0.50)
             case .kyotoHinoki:
-                topColor = isDark ? UIColor(red: 0.38, green: 0.30, blue: 0.22, alpha: 1.0)
-                                  : UIColor(red: 0.72, green: 0.64, blue: 0.52, alpha: 1.0)
-                midColor = isDark ? UIColor(red: 0.16, green: 0.12, blue: 0.09, alpha: 1.0)
-                                  : UIColor(red: 0.44, green: 0.37, blue: 0.29, alpha: 1.0)
-                bottomColor = UIColor(red: 0.09, green: 0.06, blue: 0.04, alpha: 1.0)
-                softboxTint = UIColor(red: 1.0, green: 0.92, blue: 0.78, alpha: isDark ? 0.52 : 0.62)
+                topColor = isDark ? UIColor(red: 0.30, green: 0.24, blue: 0.18, alpha: 1.0)
+                                  : UIColor(red: 0.50, green: 0.44, blue: 0.35, alpha: 1.0)
+                midColor = isDark ? UIColor(red: 0.14, green: 0.10, blue: 0.08, alpha: 1.0)
+                                  : UIColor(red: 0.30, green: 0.25, blue: 0.20, alpha: 1.0)
+                bottomColor = UIColor(red: 0.08, green: 0.05, blue: 0.04, alpha: 1.0)
+                softboxTint = UIColor(red: 0.98, green: 0.90, blue: 0.76, alpha: isDark ? 0.42 : 0.44)
             case .patisserieMarble:
-                topColor = isDark ? UIColor(red: 0.34, green: 0.33, blue: 0.32, alpha: 1.0)
-                                  : UIColor(red: 0.74, green: 0.73, blue: 0.70, alpha: 1.0)
-                midColor = isDark ? UIColor(red: 0.16, green: 0.15, blue: 0.15, alpha: 1.0)
-                                  : UIColor(red: 0.50, green: 0.49, blue: 0.47, alpha: 1.0)
-                bottomColor = UIColor(red: 0.12, green: 0.11, blue: 0.10, alpha: 1.0)
-                softboxTint = UIColor(red: 0.98, green: 0.97, blue: 0.95, alpha: isDark ? 0.54 : 0.68)
+                topColor = isDark ? UIColor(red: 0.26, green: 0.25, blue: 0.24, alpha: 1.0)
+                                  : UIColor(red: 0.48, green: 0.47, blue: 0.45, alpha: 1.0)
+                midColor = isDark ? UIColor(red: 0.13, green: 0.12, blue: 0.12, alpha: 1.0)
+                                  : UIColor(red: 0.32, green: 0.31, blue: 0.30, alpha: 1.0)
+                bottomColor = UIColor(red: 0.09, green: 0.09, blue: 0.08, alpha: 1.0)
+                softboxTint = UIColor(red: 0.94, green: 0.93, blue: 0.90, alpha: isDark ? 0.42 : 0.44)
             case .velvetBooth:
-                topColor = isDark ? UIColor(red: 0.30, green: 0.21, blue: 0.24, alpha: 1.0)
-                                  : UIColor(red: 0.52, green: 0.42, blue: 0.45, alpha: 1.0)
-                midColor = isDark ? UIColor(red: 0.12, green: 0.08, blue: 0.12, alpha: 1.0)
-                                  : UIColor(red: 0.30, green: 0.24, blue: 0.28, alpha: 1.0)
-                bottomColor = UIColor(red: 0.06, green: 0.04, blue: 0.06, alpha: 1.0)
-                softboxTint = UIColor(red: 1.0, green: 0.85, blue: 0.66, alpha: isDark ? 0.48 : 0.56)
+                topColor = isDark ? UIColor(red: 0.24, green: 0.17, blue: 0.20, alpha: 1.0)
+                                  : UIColor(red: 0.38, green: 0.30, blue: 0.34, alpha: 1.0)
+                midColor = isDark ? UIColor(red: 0.10, green: 0.07, blue: 0.10, alpha: 1.0)
+                                  : UIColor(red: 0.22, green: 0.18, blue: 0.21, alpha: 1.0)
+                bottomColor = UIColor(red: 0.05, green: 0.03, blue: 0.05, alpha: 1.0)
+                softboxTint = UIColor(red: 0.98, green: 0.84, blue: 0.66, alpha: isDark ? 0.40 : 0.44)
             }
 
             let colors = [topColor.cgColor, midColor.cgColor, bottomColor.cgColor] as CFArray
@@ -275,14 +307,14 @@ private enum StudioAtmosphereCache {
                 )
             }
 
-            // Crisp softbox strip reflection (key) & cool rim strip for realistic ice/sugar speculars
+            // Crisp softbox strip reflection (key) & cool rim strip for realistic ice/sugar/damascus speculars
             cg.setFillColor(softboxTint.cgColor)
-            let keyStrip = UIBezierPath(roundedRect: CGRect(x: 28, y: 12, width: 78, height: 22), cornerRadius: 9)
+            let keyStrip = UIBezierPath(roundedRect: CGRect(x: 30, y: 12, width: 72, height: 18), cornerRadius: 8)
             cg.addPath(keyStrip.cgPath)
             cg.fillPath()
 
-            let rimStrip = UIBezierPath(roundedRect: CGRect(x: 162, y: 16, width: 64, height: 14), cornerRadius: 7)
-            cg.setFillColor(UIColor(red: 0.80, green: 0.92, blue: 0.98, alpha: isDark ? 0.38 : 0.46).cgColor)
+            let rimStrip = UIBezierPath(roundedRect: CGRect(x: 164, y: 16, width: 58, height: 12), cornerRadius: 6)
+            cg.setFillColor(UIColor(red: 0.78, green: 0.91, blue: 0.98, alpha: isDark ? 0.34 : 0.36).cgColor)
             cg.addPath(rimStrip.cgPath)
             cg.fillPath()
         }
@@ -299,32 +331,32 @@ private enum StudioAtmosphereCache {
             if isDark {
                 switch studio {
                 case .midnightSlate:
-                    inner = UIColor(red: 0.115, green: 0.118, blue: 0.145, alpha: 1.0)
-                    outer = UIColor(red: 0.055, green: 0.051, blue: 0.063, alpha: 1.0)
+                    inner = UIColor(red: 0.105, green: 0.110, blue: 0.135, alpha: 1.0)
+                    outer = UIColor(red: 0.048, green: 0.046, blue: 0.058, alpha: 1.0)
                 case .kyotoHinoki:
-                    inner = UIColor(red: 0.195, green: 0.155, blue: 0.120, alpha: 1.0)
-                    outer = UIColor(red: 0.095, green: 0.074, blue: 0.058, alpha: 1.0)
+                    inner = UIColor(red: 0.175, green: 0.138, blue: 0.105, alpha: 1.0)
+                    outer = UIColor(red: 0.085, green: 0.065, blue: 0.050, alpha: 1.0)
                 case .patisserieMarble:
-                    inner = UIColor(red: 0.215, green: 0.205, blue: 0.195, alpha: 1.0)
-                    outer = UIColor(red: 0.110, green: 0.104, blue: 0.098, alpha: 1.0)
+                    inner = UIColor(red: 0.190, green: 0.182, blue: 0.174, alpha: 1.0)
+                    outer = UIColor(red: 0.095, green: 0.090, blue: 0.085, alpha: 1.0)
                 case .velvetBooth:
-                    inner = UIColor(red: 0.155, green: 0.105, blue: 0.165, alpha: 1.0)
-                    outer = UIColor(red: 0.068, green: 0.048, blue: 0.076, alpha: 1.0)
+                    inner = UIColor(red: 0.140, green: 0.095, blue: 0.150, alpha: 1.0)
+                    outer = UIColor(red: 0.060, green: 0.042, blue: 0.068, alpha: 1.0)
                 }
             } else {
                 switch studio {
                 case .midnightSlate:
-                    inner = UIColor(red: 0.285, green: 0.282, blue: 0.305, alpha: 1.0)
-                    outer = UIColor(red: 0.165, green: 0.162, blue: 0.180, alpha: 1.0)
+                    inner = UIColor(red: 0.255, green: 0.255, blue: 0.278, alpha: 1.0)
+                    outer = UIColor(red: 0.145, green: 0.145, blue: 0.165, alpha: 1.0)
                 case .kyotoHinoki:
-                    inner = UIColor(red: 0.895, green: 0.858, blue: 0.800, alpha: 1.0)
-                    outer = UIColor(red: 0.740, green: 0.688, blue: 0.618, alpha: 1.0)
+                    inner = UIColor(red: 0.780, green: 0.735, blue: 0.672, alpha: 1.0)
+                    outer = UIColor(red: 0.615, green: 0.562, blue: 0.498, alpha: 1.0)
                 case .patisserieMarble:
-                    inner = UIColor(red: 0.925, green: 0.912, blue: 0.888, alpha: 1.0)
-                    outer = UIColor(red: 0.785, green: 0.768, blue: 0.738, alpha: 1.0)
+                    inner = UIColor(red: 0.805, green: 0.792, blue: 0.770, alpha: 1.0)
+                    outer = UIColor(red: 0.650, green: 0.635, blue: 0.612, alpha: 1.0)
                 case .velvetBooth:
-                    inner = UIColor(red: 0.340, green: 0.275, blue: 0.325, alpha: 1.0)
-                    outer = UIColor(red: 0.195, green: 0.150, blue: 0.190, alpha: 1.0)
+                    inner = UIColor(red: 0.310, green: 0.248, blue: 0.298, alpha: 1.0)
+                    outer = UIColor(red: 0.175, green: 0.132, blue: 0.170, alpha: 1.0)
                 }
             }
 
@@ -359,16 +391,31 @@ public final class NieNieSceneController: NSObject {
         debrisPieces.count
     }
 
-    // MARK: - Camera Orbit Constants
+    // MARK: - Read-Only Verification & Test Helpers
 
-    private static let defaultYaw: Double = 0.14
-    private static let defaultPitch: Double = 0.54
-    private static let defaultDistance: Double = 4.65
+    /// Verifies that our pure-Swift faceted polyhedral fracture shard builder generates crisp flat-shaded vertices.
+    public static func facetedShardVertexCountForTesting() -> Int {
+        let geo = makeFacetedShardGeometry(seed: 0x2026_0042, size: 0.08)
+        return geo.sources(for: .vertex).first?.vectorCount ?? 0
+    }
+
+    /// Returns the deterministic active hero node name (e.g. `"hero_frozen_grape"`).
+    public func activeHeroNodeName() -> String {
+        activeSpecimenID.isEmpty ? "" : "hero_\(activeSpecimenID)"
+    }
+
+    // MARK: - Camera Orbit Constants (Gallery Macro Framing: 2.65 iPhone / 2.75 iPad, 33 deg pitch, 38 deg FOV)
+
+    private static let defaultYaw: Double = 0.12
+    private static let defaultPitch: Double = 33.0 * Double.pi / 180.0
+    private static let phoneDefaultDistance: Double = 2.65
+    private static let padDefaultDistance: Double = 2.75
     private static let minYaw: Double = -0.7854   // -45 deg
     private static let maxYaw: Double = 0.7854    // +45 deg
     private static let minPitch: Double = 0.2793  // 16 deg
     private static let maxPitch: Double = 0.9425  // 54 deg
-    private static let cameraTarget = SIMD3<Float>(0.0, 0.42, 0.04)
+    private static let phoneCameraTarget = SIMD3<Float>(0.0, 0.02, 0.14)
+    private static let padCameraTarget = SIMD3<Float>(0.24, 0.08, 0.08)
 
     // MARK: - Core Scene Nodes
 
@@ -407,8 +454,10 @@ public final class NieNieSceneController: NSObject {
 
     private var heroPrimaryMaterial: SCNMaterial?
     private var heroInnerMaterial: SCNMaterial?
-    private var heroCarveGrooveNode: SCNNode?
-    private var heroMeshBoundsSize = SIMD3<Float>(1.4, 0.9, 1.2)
+    private var heroCarveGrooveNodes: [SCNNode] = []
+    private var crystalStressPlanes: [SCNNode] = []
+    private var crystalStressMaterials: [SCNMaterial] = []
+    private var heroMeshBoundsSize = SIMD3<Float>(0.76, 0.44, 0.64)
     private var cellNodes: [SCNNode] = []
     private var cellRestPositions: [SIMD3<Float>] = []
     private var cellRestScales: [SIMD3<Float>] = []
@@ -420,19 +469,23 @@ public final class NieNieSceneController: NSObject {
     private var lastDestroyedState: Bool = false
 
     private var activeToolNode: SCNNode?
+    private var activePeelCurlNode: SCNNode?
     private var toolMotionPhase: Float = 0.0
     private var toolStrikeImpulse: Float = 0.0
     private var smoothedFingerX: Float = 0.0
     private var smoothedFingerY: Float = 0.0
 
-    // MARK: - Camera Smoothing State
+    // MARK: - Camera Smoothing & Responsive Viewport State
 
+    private var isWideViewport: Bool = false
+    private var hasUserOrbitedCamera: Bool = false
+    private var activeCameraTarget: SIMD3<Float> = phoneCameraTarget
     private var currentYaw: Double = defaultYaw
     private var currentPitch: Double = defaultPitch
-    private var currentDistance: Double = defaultDistance
+    private var currentDistance: Double = phoneDefaultDistance
     private var targetYaw: Double = defaultYaw
     private var targetPitch: Double = defaultPitch
-    private var targetDistance: Double = defaultDistance
+    private var targetDistance: Double = phoneDefaultDistance
 
     // MARK: - Physics Debris Pool & Time
 
@@ -459,6 +512,9 @@ public final class NieNieSceneController: NSObject {
         attachedView = view
         view.scene = scene
         view.pointOfView = cameraNode
+        if view.bounds.size.width > 1.0, view.bounds.size.height > 1.0 {
+            updateViewportSize(view.bounds.size)
+        }
         if let snapshot = currentSnapshot {
             applyQualityTier(snapshot.qualityTier, to: view)
         }
@@ -487,6 +543,26 @@ public final class NieNieSceneController: NSObject {
         }
         if paused {
             lastTickTimestamp = 0.0
+        }
+    }
+
+    /// Adapts studio macro framing cleanly between iPhone (`distance = 2.65`, centered)
+    /// and iPad (`distance = 2.75`, offset cleanly left of the trailing 288pt Soundboard sidebar).
+    public func updateViewportSize(_ size: CGSize) {
+        guard size.width > 1.0, size.height > 1.0 else { return }
+        let aspect = size.width / size.height
+        let wide = aspect >= 0.62
+        let newTarget = wide ? Self.padCameraTarget : Self.phoneCameraTarget
+        let newDistance = wide ? Self.padDefaultDistance : Self.phoneDefaultDistance
+
+        let changed = (wide != isWideViewport) || (abs(targetDistance - newDistance) > 0.001)
+        isWideViewport = wide
+        activeCameraTarget = newTarget
+        targetDistance = newDistance
+
+        if hasUserOrbitedCamera == false || changed {
+            currentDistance = newDistance
+            updateCameraTransformImmediate()
         }
     }
 
@@ -522,14 +598,16 @@ public final class NieNieSceneController: NSObject {
 
     public func orbitCamera(deltaYaw: Double, deltaPitch: Double) {
         guard deltaYaw.isFinite, deltaPitch.isFinite else { return }
+        hasUserOrbitedCamera = true
         targetYaw = min(Self.maxYaw, max(Self.minYaw, targetYaw + deltaYaw))
         targetPitch = min(Self.maxPitch, max(Self.minPitch, targetPitch + deltaPitch))
     }
 
     public func resetCamera(animated: Bool = true) {
+        hasUserOrbitedCamera = false
         targetYaw = Self.defaultYaw
         targetPitch = Self.defaultPitch
-        targetDistance = Self.defaultDistance
+        targetDistance = isWideViewport ? Self.padDefaultDistance : Self.phoneDefaultDistance
         if animated == false {
             currentYaw = targetYaw
             currentPitch = targetPitch
@@ -544,12 +622,12 @@ public final class NieNieSceneController: NSObject {
         let dist = Float(currentDistance)
 
         let horizontal = cos(pitch) * dist
-        let camX = Self.cameraTarget.x + sin(yaw) * horizontal
-        let camY = Self.cameraTarget.y + sin(pitch) * dist
-        let camZ = Self.cameraTarget.z + cos(yaw) * horizontal
+        let camX = activeCameraTarget.x + sin(yaw) * horizontal
+        let camY = activeCameraTarget.y + sin(pitch) * dist
+        let camZ = activeCameraTarget.z + cos(yaw) * horizontal
 
         cameraNode.simdPosition = SIMD3<Float>(camX, camY, camZ)
-        cameraNode.simdLook(at: Self.cameraTarget)
+        cameraNode.simdLook(at: activeCameraTarget)
     }
 
     // MARK: - Master Snapshot Application
@@ -619,13 +697,13 @@ public final class NieNieSceneController: NSObject {
                 lastShavingsCurled = 0
                 lastBurstCounter = snapshot.burstCounter
                 lastDestroyedState = false
-                spawnDropOffset = isInitialSnapshot ? 0.0 : 0.14
+                spawnDropOffset = isInitialSnapshot ? 0.0 : 0.07
             }
         }
 
-        if activeToolKind != snapshot.activeTool || qualityChanged {
+        if activeToolKind != snapshot.activeTool || qualityChanged || specimenChanged {
             activeToolKind = snapshot.activeTool
-            rebuildActiveToolRig(tool: snapshot.activeTool, quality: quality)
+            rebuildActiveToolRig(tool: snapshot.activeTool, specimen: snapshot.specimen, quality: quality)
         }
 
         // Update progressive crack texture bucket in-place
@@ -642,7 +720,11 @@ public final class NieNieSceneController: NSObject {
                 crackIntensity: effectiveCrack,
                 quality: quality.qualityIndex
             )
+            enforceOpticalOverrides(on: mat, for: snapshot.specimen)
         }
+
+        // Brighten internal crystal cleavage stress planes progressively as crackCount rises
+        updateCrystalStressPlanes(snapshot: snapshot, effectiveCrack: effectiveCrack)
 
         // Handle multi-cell pop state transitions
         syncPoppedCells(
@@ -678,7 +760,7 @@ public final class NieNieSceneController: NSObject {
                 )
             }
             lastShavingsCurled = snapshot.shavingsCurled
-            toolStrikeImpulse = isInitialSnapshot ? 0.30 : 0.85
+            toolStrikeImpulse = isInitialSnapshot ? 0.28 : 0.85
         }
 
         // Seed subtle realistic tabletop micro-shards if launching directly into mid-progress crack state
@@ -733,8 +815,8 @@ public final class NieNieSceneController: NSObject {
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
 
-        // 1. Smoothly damp camera orbit & slow-mo subtle macro push-in
-        let slowMoZoomOffset: Double = (slowMo < 0.75) ? -0.34 : 0.0
+        // 1. Smoothly damp camera orbit & subtle slow-mo macro push-in (never clips hero!)
+        let slowMoZoomOffset: Double = (slowMo < 0.75) ? -0.18 : 0.0
         let desiredDist = targetDistance + slowMoZoomOffset
         let camLerp = 1.0 - exp(-Double(clampedDT) * 11.5)
         currentYaw += (targetYaw - currentYaw) * camLerp
@@ -774,7 +856,7 @@ public final class NieNieSceneController: NSObject {
 
     private func stepDebrisPhysics(dt: Float) {
         guard debrisPieces.isEmpty == false else { return }
-        let gravity: Float = -9.6
+        let gravity: Float = -6.2
         var i = debrisPieces.count - 1
 
         while i >= 0 {
@@ -796,32 +878,34 @@ public final class NieNieSceneController: NSObject {
                 // Floor collision with studio tray (y = 0.0)
                 if piece.position.y < piece.halfHeight {
                     piece.position.y = piece.halfHeight
-                    if abs(piece.velocity.y) > 0.35 {
+                    if abs(piece.velocity.y) > 0.24 {
                         piece.velocity.y = -piece.velocity.y * piece.restitution
                     } else {
                         piece.velocity.y = 0.0
                     }
                     piece.velocity.x *= piece.friction
                     piece.velocity.z *= piece.friction
-                    piece.angularVelocity *= (piece.friction * 0.88)
+                    piece.angularVelocity *= (piece.friction * 0.86)
 
                     let linearSpeed = simd_length(piece.velocity)
                     let angSpeed = simd_length(piece.angularVelocity)
-                    if linearSpeed < 0.06 && angSpeed < 0.14 && abs(piece.velocity.y) < 0.02 {
+                    if linearSpeed < 0.04 && angSpeed < 0.12 && abs(piece.velocity.y) < 0.015 {
                         piece.velocity = .zero
                         piece.angularVelocity = .zero
                         piece.isSettled = true
                     }
                 }
 
-                // Keep stray shards cleanly on the studio stage table
-                let radialDist = hypot(piece.position.x, piece.position.z)
-                if radialDist > 2.45 {
-                    let scaleBack = 2.45 / radialDist
-                    piece.position.x *= scaleBack
-                    piece.position.z *= scaleBack
-                    piece.velocity.x *= -0.32
-                    piece.velocity.z *= -0.32
+                // Keep all shattered shards neatly within the visible macro studio plinth
+                let maxX: Float = 0.68
+                let maxZ: Float = 0.50
+                if abs(piece.position.x) > maxX {
+                    piece.position.x = piece.position.x > 0.0 ? maxX : -maxX
+                    piece.velocity.x *= -0.34
+                }
+                if abs(piece.position.z) > maxZ {
+                    piece.position.z = piece.position.z > 0.0 ? maxZ : -maxZ
+                    piece.velocity.z *= -0.34
                 }
 
                 piece.node.simdPosition = piece.position
@@ -856,65 +940,66 @@ public final class NieNieSceneController: NSObject {
 
     private func setupCamera() {
         let camera = SCNCamera()
+        camera.projectionDirection = .horizontal
         camera.fieldOfView = 38.0
-        camera.zNear = 0.08
-        camera.zFar = 45.0
+        camera.zNear = 0.05
+        camera.zFar = 32.0
         camera.wantsHDR = true
         camera.wantsExposureAdaptation = false
-        camera.exposureOffset = -0.30
-        camera.bloomIntensity = 0.08
-        camera.bloomThreshold = 1.28
-        camera.bloomBlurRadius = 5.0
-        camera.minimumExposure = -1.0
-        camera.maximumExposure = 1.0
-        camera.contrast = 0.06
-        camera.saturation = 1.04
+        camera.exposureOffset = -0.35
+        camera.bloomIntensity = 0.05
+        camera.bloomThreshold = 1.45
+        camera.bloomBlurRadius = 4.0
+        camera.minimumExposure = -1.2
+        camera.maximumExposure = 0.8
+        camera.contrast = 0.08
+        camera.saturation = 1.08
         cameraNode.camera = camera
     }
 
     private func setupLights() {
         let ambient = SCNLight()
         ambient.type = .ambient
-        ambient.intensity = 95.0
+        ambient.intensity = 62.0
         ambientLightNode.light = ambient
         lightingRoot.addChildNode(ambientLightNode)
 
         let key = SCNLight()
         key.type = .spot
-        key.intensity = 720.0
-        key.spotInnerAngle = 28.0
-        key.spotOuterAngle = 62.0
+        key.intensity = 560.0
+        key.spotInnerAngle = 22.0
+        key.spotOuterAngle = 54.0
         key.castsShadow = true
         key.shadowMode = .deferred
-        key.shadowRadius = 4.2
+        key.shadowRadius = 2.8
         key.shadowSampleCount = 8
         key.shadowMapSize = CGSize(width: 2048, height: 2048)
-        key.shadowBias = 1.5
-        key.zNear = 1.0
-        key.zFar = 16.0
+        key.shadowBias = 0.65
+        key.zNear = 0.5
+        key.zFar = 9.0
         keyLightNode.light = key
-        keyLightNode.simdPosition = SIMD3<Float>(-2.6, 4.7, 3.1)
-        keyLightNode.simdLook(at: SIMD3<Float>(0.0, 0.35, 0.0))
+        keyLightNode.simdPosition = SIMD3<Float>(-1.45, 2.55, 1.75)
+        keyLightNode.simdLook(at: SIMD3<Float>(0.0, 0.14, 0.0))
         lightingRoot.addChildNode(keyLightNode)
 
         let fill = SCNLight()
         fill.type = .omni
-        fill.intensity = 185.0
-        fill.attenuationStartDistance = 2.0
-        fill.attenuationEndDistance = 12.0
+        fill.intensity = 122.0
+        fill.attenuationStartDistance = 1.0
+        fill.attenuationEndDistance = 6.5
         fillLightNode.light = fill
-        fillLightNode.simdPosition = SIMD3<Float>(3.3, 2.4, 2.3)
+        fillLightNode.simdPosition = SIMD3<Float>(1.85, 1.35, 1.35)
         lightingRoot.addChildNode(fillLightNode)
 
         let rim = SCNLight()
         rim.type = .spot
-        rim.intensity = 340.0
-        rim.spotInnerAngle = 24.0
-        rim.spotOuterAngle = 66.0
+        rim.intensity = 280.0
+        rim.spotInnerAngle = 20.0
+        rim.spotOuterAngle = 56.0
         rim.castsShadow = false
         rimLightNode.light = rim
-        rimLightNode.simdPosition = SIMD3<Float>(-1.4, 3.3, -3.7)
-        rimLightNode.simdLook(at: SIMD3<Float>(0.0, 0.42, 0.0))
+        rimLightNode.simdPosition = SIMD3<Float>(-0.85, 1.85, -2.15)
+        rimLightNode.simdLook(at: SIMD3<Float>(0.0, 0.18, 0.0))
         lightingRoot.addChildNode(rimLightNode)
     }
 
@@ -941,21 +1026,21 @@ public final class NieNieSceneController: NSObject {
         isDark: Bool,
         quality: GraphicsQualityTier
     ) {
-        // Strict Filmic HDR calibration (ZERO overexposure!)
+        // Strict anti-blowout Filmic HDR calibration (Light Mode -0.42 keeps Carrara Marble & Hinoki clip-free!)
         if let camera = cameraNode.camera {
             camera.wantsHDR = true
             camera.wantsExposureAdaptation = false
-            camera.exposureOffset = isDark ? -0.30 : -0.14
-            camera.bloomIntensity = 0.08
-            camera.bloomThreshold = 1.28
+            camera.exposureOffset = isDark ? -0.35 : -0.42
+            camera.bloomIntensity = 0.05
+            camera.bloomThreshold = 1.45
+            camera.bloomBlurRadius = 4.0
         }
 
         scene.lightingEnvironment.contents = StudioAtmosphereCache.environmentMap(for: studio, isDark: isDark)
-        scene.lightingEnvironment.intensity = isDark ? 0.34 : 0.46
+        scene.lightingEnvironment.intensity = isDark ? 0.24 : 0.30
         scene.background.contents = StudioAtmosphereCache.backdropImage(for: studio, isDark: isDark)
 
-        // Calibrated studio lumens strictly within bounds:
-        // ambient: 85-135, key: 640-840, fill: 160-225, rim: 300-380
+        // Tightly calibrated studio lumens: ambient 58-88, key 500-650, fill 110-155, rim 240-320
         let ambientLumens: CGFloat
         let keyLumens: CGFloat
         let fillLumens: CGFloat
@@ -967,40 +1052,40 @@ public final class NieNieSceneController: NSObject {
 
         switch studio {
         case .midnightSlate:
-            ambientLumens = isDark ? 92.0 : 118.0
-            keyLumens = isDark ? 720.0 : 790.0
-            fillLumens = isDark ? 172.0 : 205.0
-            rimLumens = isDark ? 360.0 : 340.0
-            ambientTint = UIColor(red: 0.78, green: 0.84, blue: 0.92, alpha: 1.0)
+            ambientLumens = isDark ? 60.0 : 74.0
+            keyLumens = isDark ? 565.0 : 585.0
+            fillLumens = isDark ? 118.0 : 136.0
+            rimLumens = isDark ? 295.0 : 270.0
+            ambientTint = UIColor(red: 0.78, green: 0.85, blue: 0.94, alpha: 1.0)
             keyTint = UIColor(red: 0.99, green: 0.95, blue: 0.90, alpha: 1.0)
             fillTint = UIColor(red: 0.74, green: 0.86, blue: 0.96, alpha: 1.0)
             rimTint = UIColor(red: 0.82, green: 0.94, blue: 1.0, alpha: 1.0)
         case .kyotoHinoki:
-            ambientLumens = isDark ? 104.0 : 128.0
-            keyLumens = isDark ? 730.0 : 810.0
-            fillLumens = isDark ? 180.0 : 215.0
-            rimLumens = isDark ? 330.0 : 315.0
-            ambientTint = UIColor(red: 0.95, green: 0.88, blue: 0.78, alpha: 1.0)
-            keyTint = UIColor(red: 1.0, green: 0.91, blue: 0.78, alpha: 1.0)
-            fillTint = UIColor(red: 0.94, green: 0.86, blue: 0.76, alpha: 1.0)
-            rimTint = UIColor(red: 1.0, green: 0.93, blue: 0.82, alpha: 1.0)
+            ambientLumens = isDark ? 66.0 : 78.0
+            keyLumens = isDark ? 545.0 : 555.0
+            fillLumens = isDark ? 124.0 : 138.0
+            rimLumens = isDark ? 268.0 : 248.0
+            ambientTint = UIColor(red: 0.94, green: 0.86, blue: 0.76, alpha: 1.0)
+            keyTint = UIColor(red: 1.0, green: 0.91, blue: 0.79, alpha: 1.0)
+            fillTint = UIColor(red: 0.92, green: 0.84, blue: 0.74, alpha: 1.0)
+            rimTint = UIColor(red: 0.98, green: 0.91, blue: 0.80, alpha: 1.0)
         case .patisserieMarble:
-            ambientLumens = isDark ? 110.0 : 134.0
-            keyLumens = isDark ? 750.0 : 835.0
-            fillLumens = isDark ? 190.0 : 222.0
-            rimLumens = isDark ? 345.0 : 325.0
-            ambientTint = UIColor(red: 0.94, green: 0.93, blue: 0.91, alpha: 1.0)
-            keyTint = UIColor(red: 1.0, green: 0.98, blue: 0.95, alpha: 1.0)
-            fillTint = UIColor(red: 0.89, green: 0.92, blue: 0.96, alpha: 1.0)
-            rimTint = UIColor(red: 0.95, green: 0.98, blue: 1.0, alpha: 1.0)
+            ambientLumens = isDark ? 68.0 : 80.0
+            keyLumens = isDark ? 540.0 : 520.0
+            fillLumens = isDark ? 126.0 : 135.0
+            rimLumens = isDark ? 265.0 : 242.0
+            ambientTint = UIColor(red: 0.93, green: 0.92, blue: 0.90, alpha: 1.0)
+            keyTint = UIColor(red: 0.99, green: 0.97, blue: 0.94, alpha: 1.0)
+            fillTint = UIColor(red: 0.88, green: 0.91, blue: 0.95, alpha: 1.0)
+            rimTint = UIColor(red: 0.94, green: 0.97, blue: 1.0, alpha: 1.0)
         case .velvetBooth:
-            ambientLumens = isDark ? 88.0 : 112.0
-            keyLumens = isDark ? 660.0 : 740.0
-            fillLumens = isDark ? 165.0 : 196.0
-            rimLumens = isDark ? 350.0 : 320.0
-            ambientTint = UIColor(red: 0.88, green: 0.76, blue: 0.82, alpha: 1.0)
+            ambientLumens = isDark ? 58.0 : 70.0
+            keyLumens = isDark ? 520.0 : 550.0
+            fillLumens = isDark ? 112.0 : 128.0
+            rimLumens = isDark ? 285.0 : 260.0
+            ambientTint = UIColor(red: 0.86, green: 0.74, blue: 0.80, alpha: 1.0)
             keyTint = UIColor(red: 1.0, green: 0.87, blue: 0.72, alpha: 1.0)
-            fillTint = UIColor(red: 0.85, green: 0.72, blue: 0.80, alpha: 1.0)
+            fillTint = UIColor(red: 0.84, green: 0.70, blue: 0.78, alpha: 1.0)
             rimTint = UIColor(red: 0.98, green: 0.84, blue: 0.66, alpha: 1.0)
         }
 
@@ -1008,7 +1093,7 @@ public final class NieNieSceneController: NSObject {
         ambientLightNode.light?.color = ambientTint
         keyLightNode.light?.intensity = keyLumens
         keyLightNode.light?.color = keyTint
-        keyLightNode.light?.shadowColor = UIColor(white: 0.0, alpha: isDark ? 0.56 : 0.34)
+        keyLightNode.light?.shadowColor = UIColor(white: 0.0, alpha: isDark ? 0.62 : 0.44)
         keyLightNode.light?.shadowSampleCount = quality == .eco30 ? 4 : 8
         fillLightNode.light?.intensity = fillLumens
         fillLightNode.light?.color = fillTint
@@ -1016,7 +1101,7 @@ public final class NieNieSceneController: NSObject {
         rimLightNode.light?.color = rimTint
     }
 
-    // MARK: - 4 Tactile Acoustic Studio Stages
+    // MARK: - 4 Tactile Acoustic Studio Stages (Proportioned to Macro 0.62–0.85 Specimen Scale)
 
     private func rebuildStudioStage(
         studio: StudioEnvironment,
@@ -1032,96 +1117,96 @@ public final class NieNieSceneController: NSObject {
 
         switch studio {
         case .midnightSlate:
-            // Deep matte obsidian counter below plinth
-            let benchGeo = SCNBox(width: 14.0, height: 0.32, length: 11.0, chamferRadius: 0.02)
-            let benchMat = makeSolidPBRMaterial(hex: isDark ? 0x111116 : 0x202026, roughness: 0.76, metalness: 0.04)
+            // Deep matte obsidian studio counter below plinth
+            let benchGeo = SCNBox(width: 7.4, height: 0.22, length: 5.6, chamferRadius: 0.01)
+            let benchMat = makeSolidPBRMaterial(hex: isDark ? 0x0F1015 : 0x1E1F26, roughness: 0.78, metalness: 0.04)
             benchGeo.materials = [benchMat]
             let benchNode = SCNNode(geometry: benchGeo)
-            benchNode.simdPosition = SIMD3<Float>(0.0, -0.26, 0.0)
+            benchNode.simdPosition = SIMD3<Float>(0.0, -0.175, 0.45)
             stageRoot.addChildNode(benchNode)
 
-            // Honed obsidian slate specimen plinth (top at y = 0.0)
-            let trayGeo = SCNBox(width: 4.8, height: 0.10, length: 3.6, chamferRadius: 0.025)
+            // Honed obsidian slate specimen plinth (top flush at y = 0.0, visibly framed beveled tray)
+            let trayGeo = SCNBox(width: 1.52, height: 0.065, length: 1.16, chamferRadius: 0.016)
             trayGeo.materials = [surfaceMat]
             let trayNode = SCNNode(geometry: trayGeo)
-            trayNode.simdPosition = SIMD3<Float>(0.0, -0.05, 0.0)
+            trayNode.simdPosition = SIMD3<Float>(0.0, -0.0325, 0.0)
             stageRoot.addChildNode(trayNode)
 
-            // Subtle antique brass inlay border flush on the slate tray
+            // Subtle antique brass inlay border flush on the slate plinth
             addBrassInlayFrame(
-                width: 4.46,
-                depth: 3.26,
-                barThickness: 0.018,
-                y: 0.001,
+                width: 1.40,
+                depth: 1.04,
+                barThickness: 0.008,
+                y: 0.0008,
                 material: brassMat,
                 parent: stageRoot
             )
 
             // Acoustic dark vertical ribbed wall behind studio table
-            let wallBackGeo = SCNBox(width: 14.0, height: 6.5, length: 0.14, chamferRadius: 0.0)
-            wallBackGeo.materials = [makeSolidPBRMaterial(hex: isDark ? 0x121218 : 0x24252C, roughness: 0.85, metalness: 0.02)]
+            let wallBackGeo = SCNBox(width: 8.0, height: 4.8, length: 0.10, chamferRadius: 0.0)
+            wallBackGeo.materials = [makeSolidPBRMaterial(hex: isDark ? 0x101116 : 0x22242B, roughness: 0.86, metalness: 0.02)]
             let wallBack = SCNNode(geometry: wallBackGeo)
-            wallBack.simdPosition = SIMD3<Float>(0.0, 2.6, -3.75)
+            wallBack.simdPosition = SIMD3<Float>(0.0, 2.0, -1.78)
             stageRoot.addChildNode(wallBack)
 
-            let slatMat = makeSolidPBRMaterial(hex: isDark ? 0x1A1B22 : 0x2F313B, roughness: 0.68, metalness: 0.06)
-            for idx in -9...9 {
-                let slatGeo = SCNBox(width: 0.18, height: 6.0, length: 0.09, chamferRadius: 0.015)
+            let slatMat = makeSolidPBRMaterial(hex: isDark ? 0x181A22 : 0x2C2E38, roughness: 0.70, metalness: 0.06)
+            for idx in -11...11 {
+                let slatGeo = SCNBox(width: 0.11, height: 4.6, length: 0.055, chamferRadius: 0.008)
                 slatGeo.materials = [slatMat]
                 let slat = SCNNode(geometry: slatGeo)
-                slat.simdPosition = SIMD3<Float>(Float(idx) * 0.44, 2.5, -3.62)
+                slat.simdPosition = SIMD3<Float>(Float(idx) * 0.26, 2.0, -1.70)
                 stageRoot.addChildNode(slat)
             }
 
         case .kyotoHinoki:
             // Oiled walnut kitchen atelier bench
-            let counterGeo = SCNBox(width: 14.0, height: 0.34, length: 11.0, chamferRadius: 0.02)
+            let counterGeo = SCNBox(width: 7.4, height: 0.22, length: 5.6, chamferRadius: 0.01)
             counterGeo.materials = [walnutMat]
             let counterNode = SCNNode(geometry: counterGeo)
-            counterNode.simdPosition = SIMD3<Float>(0.0, -0.29, 0.0)
+            counterNode.simdPosition = SIMD3<Float>(0.0, -0.178, 0.45)
             stageRoot.addChildNode(counterNode)
 
-            // Hand-planed Japanese Hinoki cypress cutting board (top at y = 0.0)
-            let boardGeo = SCNBox(width: 4.5, height: 0.12, length: 3.3, chamferRadius: 0.03)
+            // Hand-planed Japanese Hinoki cypress cutting board (top flush at y = 0.0)
+            let boardGeo = SCNBox(width: 1.50, height: 0.068, length: 1.14, chamferRadius: 0.018)
             boardGeo.materials = [surfaceMat]
             let boardNode = SCNNode(geometry: boardGeo)
-            boardNode.simdPosition = SIMD3<Float>(0.0, -0.06, 0.0)
+            boardNode.simdPosition = SIMD3<Float>(0.0, -0.034, 0.0)
             stageRoot.addChildNode(boardNode)
 
             // Subtle side walnut mortise strips capping the Hinoki board
             for side in [-1.0 as Float, 1.0 as Float] {
-                let endCapGeo = SCNBox(width: 0.10, height: 0.122, length: 3.26, chamferRadius: 0.016)
+                let endCapGeo = SCNBox(width: 0.048, height: 0.070, length: 1.12, chamferRadius: 0.010)
                 endCapGeo.materials = [walnutMat]
                 let endCap = SCNNode(geometry: endCapGeo)
-                endCap.simdPosition = SIMD3<Float>(side * 2.25, -0.06, 0.0)
+                endCap.simdPosition = SIMD3<Float>(side * 0.75, -0.034, 0.0)
                 stageRoot.addChildNode(endCap)
             }
 
-            // Soft sunlit Kyoto shoji screen silhouette in the background
-            let shojiPaperGeo = SCNPlane(width: 11.5, height: 6.2)
+            // Grounded warm Kyoto shoji screen silhouette in the background (clip-free in Light Mode)
+            let shojiPaperGeo = SCNPlane(width: 7.6, height: 4.8)
             let shojiPaperMat = makeSolidPBRMaterial(
-                hex: isDark ? 0x2B241C : 0xD8CEBC,
-                roughness: 0.92,
+                hex: isDark ? 0x261F18 : 0xBFB39F,
+                roughness: 0.94,
                 metalness: 0.0
             )
-            shojiPaperMat.emission.contents = uiColor(hex: isDark ? 0x3D2E1E : 0xEFE2CA)
-            shojiPaperMat.emission.intensity = isDark ? 0.12 : 0.18
+            shojiPaperMat.emission.contents = uiColor(hex: isDark ? 0x332619 : 0xCFC1A8)
+            shojiPaperMat.emission.intensity = isDark ? 0.08 : 0.06
             shojiPaperGeo.materials = [shojiPaperMat]
             let shojiPaper = SCNNode(geometry: shojiPaperGeo)
-            shojiPaper.simdPosition = SIMD3<Float>(0.0, 2.55, -4.15)
+            shojiPaper.simdPosition = SIMD3<Float>(0.0, 2.0, -1.82)
             stageRoot.addChildNode(shojiPaper)
 
-            let cedarMat = makeSolidPBRMaterial(hex: isDark ? 0x2A1D13 : 0x6A4E36, roughness: 0.72, metalness: 0.02)
-            for col in -5...5 {
-                let vBar = SCNNode(geometry: SCNBox(width: 0.055, height: 6.2, length: 0.06, chamferRadius: 0.005))
+            let cedarMat = makeSolidPBRMaterial(hex: isDark ? 0x261A10 : 0x5A412C, roughness: 0.74, metalness: 0.02)
+            for col in -6...6 {
+                let vBar = SCNNode(geometry: SCNBox(width: 0.036, height: 4.8, length: 0.04, chamferRadius: 0.004))
                 vBar.geometry?.materials = [cedarMat]
-                vBar.simdPosition = SIMD3<Float>(Float(col) * 0.92, 2.55, -4.08)
+                vBar.simdPosition = SIMD3<Float>(Float(col) * 0.54, 2.0, -1.78)
                 stageRoot.addChildNode(vBar)
             }
-            for row in 0...4 {
-                let hBar = SCNNode(geometry: SCNBox(width: 11.5, height: 0.05, length: 0.06, chamferRadius: 0.005))
+            for row in 0...5 {
+                let hBar = SCNNode(geometry: SCNBox(width: 7.6, height: 0.032, length: 0.04, chamferRadius: 0.004))
                 hBar.geometry?.materials = [cedarMat]
-                hBar.simdPosition = SIMD3<Float>(0.0, 0.35 + Float(row) * 0.98, -4.08)
+                hBar.simdPosition = SIMD3<Float>(0.0, 0.16 + Float(row) * 0.62, -1.78)
                 stageRoot.addChildNode(hBar)
             }
 
@@ -1129,107 +1214,107 @@ public final class NieNieSceneController: NSObject {
             if quality != .eco30 {
                 let motes = makeAmbientDustMotesSystem()
                 let moteHost = SCNNode()
-                moteHost.simdPosition = SIMD3<Float>(0.0, 1.35, -0.4)
+                moteHost.simdPosition = SIMD3<Float>(0.0, 0.65, -0.22)
                 moteHost.addParticleSystem(motes)
                 stageRoot.addChildNode(moteHost)
             }
 
         case .patisserieMarble:
-            // Honed travertine under-counter
-            let subCounterGeo = SCNBox(width: 14.0, height: 0.34, length: 11.0, chamferRadius: 0.02)
-            subCounterGeo.materials = [makeSolidPBRMaterial(hex: isDark ? 0x22201E : 0xCCC5BA, roughness: 0.74, metalness: 0.02)]
+            // Honed warm stone under-counter
+            let subCounterGeo = SCNBox(width: 7.4, height: 0.22, length: 5.6, chamferRadius: 0.01)
+            subCounterGeo.materials = [makeSolidPBRMaterial(hex: isDark ? 0x1E1C1A : 0x9E988F, roughness: 0.78, metalness: 0.02)]
             let subCounter = SCNNode(geometry: subCounterGeo)
-            subCounter.simdPosition = SIMD3<Float>(0.0, -0.29, 0.0)
+            subCounter.simdPosition = SIMD3<Float>(0.0, -0.178, 0.45)
             stageRoot.addChildNode(subCounter)
 
-            // Veined Carrara marble pastry slab (top at y = 0.0)
-            let slabGeo = SCNBox(width: 5.2, height: 0.12, length: 3.8, chamferRadius: 0.022)
+            // Veined Carrara marble pastry slab (top flush at y = 0.0)
+            let slabGeo = SCNBox(width: 1.56, height: 0.068, length: 1.18, chamferRadius: 0.014)
             slabGeo.materials = [surfaceMat]
             let slabNode = SCNNode(geometry: slabGeo)
-            slabNode.simdPosition = SIMD3<Float>(0.0, -0.06, 0.0)
+            slabNode.simdPosition = SIMD3<Float>(0.0, -0.034, 0.0)
             stageRoot.addChildNode(slabNode)
 
             // Subtle antique brass perimeter edge inlay
             addBrassInlayFrame(
-                width: 4.92,
-                depth: 3.52,
-                barThickness: 0.016,
-                y: 0.001,
+                width: 1.44,
+                depth: 1.06,
+                barThickness: 0.007,
+                y: 0.0008,
                 material: brassMat,
                 parent: stageRoot
             )
 
-            // Classic French patisserie antique brass gallery rail along rear edge
-            let railBarGeo = SCNCylinder(radius: 0.024, height: 4.70)
+            // Classic French patisserie antique brass gallery rail along rear edge of slab
+            let railBarGeo = SCNCylinder(radius: 0.011, height: 1.38)
             railBarGeo.materials = [brassMat]
             let railBar = SCNNode(geometry: railBarGeo)
             railBar.simdEulerAngles = SIMD3<Float>(0.0, 0.0, Float.pi * 0.5)
-            railBar.simdPosition = SIMD3<Float>(0.0, 0.17, -1.78)
+            railBar.simdPosition = SIMD3<Float>(0.0, 0.088, -0.54)
             stageRoot.addChildNode(railBar)
 
-            for xPos in [-2.22 as Float, 0.0 as Float, 2.22 as Float] {
-                let postGeo = SCNCylinder(radius: 0.032, height: 0.18)
+            for xPos in [-0.66 as Float, 0.0 as Float, 0.66 as Float] {
+                let postGeo = SCNCylinder(radius: 0.015, height: 0.092)
                 postGeo.materials = [brassMat]
                 let post = SCNNode(geometry: postGeo)
-                post.simdPosition = SIMD3<Float>(xPos, 0.09, -1.78)
+                post.simdPosition = SIMD3<Float>(xPos, 0.046, -0.54)
                 stageRoot.addChildNode(post)
 
-                let finialGeo = SCNSphere(radius: 0.042)
+                let finialGeo = SCNSphere(radius: 0.021)
                 finialGeo.materials = [brassMat]
                 let finial = SCNNode(geometry: finialGeo)
-                finial.simdPosition = SIMD3<Float>(xPos, 0.19, -1.78)
+                finial.simdPosition = SIMD3<Float>(xPos, 0.098, -0.54)
                 stageRoot.addChildNode(finial)
             }
 
-            // Soft gallery plaster wall with architectural moulding line
-            let plasterMat = makeSolidPBRMaterial(hex: isDark ? 0x242220 : 0xD6D0C7, roughness: 0.86, metalness: 0.0)
-            let backWall = SCNNode(geometry: SCNBox(width: 14.0, height: 6.4, length: 0.14, chamferRadius: 0.0))
+            // Grounded warm stone-plaster atelier wall (rich tonal contrast, zero #FFFFFF blowout!)
+            let plasterMat = makeSolidPBRMaterial(hex: isDark ? 0x201E1C : 0xB3ACA2, roughness: 0.88, metalness: 0.0)
+            let backWall = SCNNode(geometry: SCNBox(width: 8.0, height: 4.8, length: 0.10, chamferRadius: 0.0))
             backWall.geometry?.materials = [plasterMat]
-            backWall.simdPosition = SIMD3<Float>(0.0, 2.5, -3.95)
+            backWall.simdPosition = SIMD3<Float>(0.0, 2.0, -1.78)
             stageRoot.addChildNode(backWall)
 
-            let dadoRail = SCNNode(geometry: SCNBox(width: 14.0, height: 0.08, length: 0.08, chamferRadius: 0.015))
-            dadoRail.geometry?.materials = [makeSolidPBRMaterial(hex: isDark ? 0x2E2B28 : 0xC4BDB3, roughness: 0.65, metalness: 0.02)]
-            dadoRail.simdPosition = SIMD3<Float>(0.0, 1.35, -3.86)
+            let dadoRail = SCNNode(geometry: SCNBox(width: 8.0, height: 0.055, length: 0.05, chamferRadius: 0.008))
+            dadoRail.geometry?.materials = [makeSolidPBRMaterial(hex: isDark ? 0x2B2825 : 0x968E84, roughness: 0.68, metalness: 0.02)]
+            dadoRail.simdPosition = SIMD3<Float>(0.0, 0.72, -1.72)
             stageRoot.addChildNode(dadoRail)
 
         case .velvetBooth:
             // Dark acoustic walnut desk foundation
-            let deskGeo = SCNBox(width: 14.0, height: 0.34, length: 11.0, chamferRadius: 0.02)
+            let deskGeo = SCNBox(width: 7.4, height: 0.22, length: 5.6, chamferRadius: 0.01)
             deskGeo.materials = [walnutMat]
             let deskNode = SCNNode(geometry: deskGeo)
-            deskNode.simdPosition = SIMD3<Float>(0.0, -0.27, 0.0)
+            deskNode.simdPosition = SIMD3<Float>(0.0, -0.175, 0.45)
             stageRoot.addChildNode(deskNode)
 
-            // Plush acoustic velvet mat (top at y = 0.0)
-            let padGeo = SCNBox(width: 4.85, height: 0.10, length: 3.65, chamferRadius: 0.04)
+            // Plush acoustic velvet mat (top flush at y = 0.0)
+            let padGeo = SCNBox(width: 1.54, height: 0.062, length: 1.18, chamferRadius: 0.022)
             padGeo.materials = [surfaceMat]
             let padNode = SCNNode(geometry: padGeo)
-            padNode.simdPosition = SIMD3<Float>(0.0, -0.05, 0.0)
+            padNode.simdPosition = SIMD3<Float>(0.0, -0.031, 0.0)
             stageRoot.addChildNode(padNode)
 
             // Charcoal acoustic pyramid foam wall tiles behind the booth
-            let foamMat = makeSolidPBRMaterial(hex: isDark ? 0x17141B : 0x2C2632, roughness: 0.94, metalness: 0.0)
-            let backing = SCNNode(geometry: SCNBox(width: 14.0, height: 6.2, length: 0.14, chamferRadius: 0.0))
+            let foamMat = makeSolidPBRMaterial(hex: isDark ? 0x15121A : 0x292330, roughness: 0.94, metalness: 0.0)
+            let backing = SCNNode(geometry: SCNBox(width: 8.0, height: 4.8, length: 0.10, chamferRadius: 0.0))
             backing.geometry?.materials = [foamMat]
-            backing.simdPosition = SIMD3<Float>(0.0, 2.5, -3.60)
+            backing.simdPosition = SIMD3<Float>(0.0, 2.0, -1.74)
             stageRoot.addChildNode(backing)
 
-            let baffleMat = makeSolidPBRMaterial(hex: isDark ? 0x1F1B24 : 0x352E3C, roughness: 0.92, metalness: 0.0)
-            for row in 0..<5 {
-                for col in -6...6 {
-                    let wedge = SCNNode(geometry: SCNPyramid(width: 0.56, height: 0.24, length: 0.56))
+            let baffleMat = makeSolidPBRMaterial(hex: isDark ? 0x1D1924 : 0x332C3A, roughness: 0.92, metalness: 0.0)
+            for row in 0..<6 {
+                for col in -7...7 {
+                    let wedge = SCNNode(geometry: SCNPyramid(width: 0.34, height: 0.14, length: 0.34))
                     wedge.geometry?.materials = [baffleMat]
                     wedge.simdEulerAngles = SIMD3<Float>(Float.pi * 0.5, 0.0, 0.0)
-                    wedge.simdPosition = SIMD3<Float>(Float(col) * 0.64, 0.35 + Float(row) * 0.64, -3.52)
+                    wedge.simdPosition = SIMD3<Float>(Float(col) * 0.38, 0.16 + Float(row) * 0.38, -1.68)
                     stageRoot.addChildNode(wedge)
                 }
             }
 
-            // Glowing amber studio condenser microphone subtly framing the rear-right corner!
+            // Glowing amber studio condenser microphone cleanly framing the rear-left corner (unobstructed on iPhone & iPad!)
             let micAssembly = buildCondenserMicrophoneSilhouette(brassMat: brassMat, isDark: isDark)
-            micAssembly.simdPosition = SIMD3<Float>(2.32, 0.0, -2.26)
-            micAssembly.simdEulerAngles = SIMD3<Float>(0.0, -0.58, 0.0)
+            micAssembly.simdPosition = SIMD3<Float>(-0.62, 0.0, -0.52)
+            micAssembly.simdEulerAngles = SIMD3<Float>(0.0, 0.54, 0.0)
             stageRoot.addChildNode(micAssembly)
         }
     }
@@ -1244,9 +1329,9 @@ public final class NieNieSceneController: NSObject {
     ) {
         let halfW = width * 0.5
         let halfD = depth * 0.5
-        let h: Float = 0.004
+        let h: Float = 0.0025
 
-        let frontBack = SCNBox(width: CGFloat(width), height: CGFloat(h), length: CGFloat(barThickness), chamferRadius: 0.001)
+        let frontBack = SCNBox(width: CGFloat(width), height: CGFloat(h), length: CGFloat(barThickness), chamferRadius: 0.0005)
         frontBack.materials = [material]
         for zSide in [-1.0 as Float, 1.0 as Float] {
             let bar = SCNNode(geometry: frontBack)
@@ -1254,7 +1339,7 @@ public final class NieNieSceneController: NSObject {
             parent.addChildNode(bar)
         }
 
-        let leftRight = SCNBox(width: CGFloat(barThickness), height: CGFloat(h), length: CGFloat(depth), chamferRadius: 0.001)
+        let leftRight = SCNBox(width: CGFloat(barThickness), height: CGFloat(h), length: CGFloat(depth), chamferRadius: 0.0005)
         leftRight.materials = [material]
         for xSide in [-1.0 as Float, 1.0 as Float] {
             let bar = SCNNode(geometry: leftRight)
@@ -1269,53 +1354,52 @@ public final class NieNieSceneController: NSObject {
         let meshMat = makeSolidPBRMaterial(hex: 0x36323A, roughness: 0.44, metalness: 0.84)
 
         // Heavy weighted desk base
-        let base = SCNNode(geometry: SCNCylinder(radius: 0.24, height: 0.055))
+        let base = SCNNode(geometry: SCNCylinder(radius: 0.095, height: 0.022))
         base.geometry?.materials = [gunmetalMat]
-        base.simdPosition = SIMD3<Float>(0.0, 0.028, 0.0)
+        base.simdPosition = SIMD3<Float>(0.0, 0.011, 0.0)
         root.addChildNode(base)
 
         // Slender vertical studio stand column
-        let pole = SCNNode(geometry: SCNCylinder(radius: 0.026, height: 1.55))
+        let pole = SCNNode(geometry: SCNCylinder(radius: 0.011, height: 0.54))
         pole.geometry?.materials = [gunmetalMat]
-        pole.simdPosition = SIMD3<Float>(0.0, 0.80, 0.0)
+        pole.simdPosition = SIMD3<Float>(0.0, 0.28, 0.0)
         root.addChildNode(pole)
 
-        // Shockmount cradle + angled condenser body
+        // Shockmount cradle + angled condenser body pointing gently toward specimen
         let headPivot = SCNNode()
-        headPivot.simdPosition = SIMD3<Float>(-0.14, 1.48, 0.16)
-        headPivot.simdEulerAngles = SIMD3<Float>(0.42, 0.0, 0.28)
+        headPivot.simdPosition = SIMD3<Float>(0.05, 0.52, 0.05)
+        headPivot.simdEulerAngles = SIMD3<Float>(0.36, 0.0, -0.26)
 
-        let body = SCNNode(geometry: SCNCylinder(radius: 0.105, height: 0.44))
+        let body = SCNNode(geometry: SCNCylinder(radius: 0.042, height: 0.17))
         body.geometry?.materials = [gunmetalMat]
         headPivot.addChildNode(body)
 
         // Brass shockmount collar ring
-        let collar = SCNNode(geometry: SCNTorus(ringRadius: 0.15, pipeRadius: 0.014))
+        let collar = SCNNode(geometry: SCNTorus(ringRadius: 0.058, pipeRadius: 0.006))
         collar.geometry?.materials = [brassMat]
-        collar.simdPosition = SIMD3<Float>(0.0, -0.04, 0.0)
+        collar.simdPosition = SIMD3<Float>(0.0, -0.016, 0.0)
         headPivot.addChildNode(collar)
 
         // Acoustic wire-mesh condenser grille dome
-        let grille = SCNNode(geometry: SCNCapsule(capRadius: 0.108, height: 0.34))
+        let grille = SCNNode(geometry: SCNCapsule(capRadius: 0.044, height: 0.135))
         grille.geometry?.materials = [meshMat]
-        grille.simdPosition = SIMD3<Float>(0.0, 0.28, 0.0)
+        grille.simdPosition = SIMD3<Float>(0.0, 0.11, 0.0)
         headPivot.addChildNode(grille)
 
-        // Subtle warm amber tube-preamp status ring glowing softly inside the grille
+        // Subtle warm amber tube-preamp glow core
         let glowMat = SCNMaterial()
         glowMat.lightingModel = .physicallyBased
         glowMat.diffuse.contents = uiColor(hex: 0xE59A3C)
         glowMat.emission.contents = uiColor(hex: 0xF0A646)
-        glowMat.emission.intensity = isDark ? 0.95 : 0.65
-        let amberCore = SCNNode(geometry: SCNCylinder(radius: 0.058, height: 0.045))
+        glowMat.emission.intensity = isDark ? 0.72 : 0.45
+        let amberCore = SCNNode(geometry: SCNCylinder(radius: 0.024, height: 0.018))
         amberCore.geometry?.materials = [glowMat]
-        amberCore.simdPosition = SIMD3<Float>(0.0, 0.22, 0.0)
+        amberCore.simdPosition = SIMD3<Float>(0.0, 0.088, 0.0)
         headPivot.addChildNode(amberCore)
 
-        // Subtle warm amber status LED dot on mic body
-        let led = SCNNode(geometry: SCNSphere(radius: 0.016))
+        let led = SCNNode(geometry: SCNSphere(radius: 0.007))
         led.geometry?.materials = [glowMat]
-        led.simdPosition = SIMD3<Float>(0.0, 0.02, 0.105)
+        led.simdPosition = SIMD3<Float>(0.0, 0.01, 0.043)
         headPivot.addChildNode(led)
 
         root.addChildNode(headPivot)
@@ -1325,68 +1409,68 @@ public final class NieNieSceneController: NSObject {
     private func makeAmbientDustMotesSystem() -> SCNParticleSystem {
         let ps = SCNParticleSystem()
         ps.particleImage = StudioAtmosphereCache.softParticleImage()
-        ps.birthRate = 5.0
-        ps.particleLifeSpan = 6.5
-        ps.particleLifeSpanVariation = 2.0
-        ps.particleSize = 0.018
-        ps.particleSizeVariation = 0.010
-        ps.particleColor = UIColor(red: 0.96, green: 0.87, blue: 0.68, alpha: 0.34)
-        ps.emitterShape = SCNBox(width: 4.2, height: 1.8, length: 2.6, chamferRadius: 0.0)
+        ps.birthRate = 4.5
+        ps.particleLifeSpan = 6.0
+        ps.particleLifeSpanVariation = 1.8
+        ps.particleSize = 0.010
+        ps.particleSizeVariation = 0.005
+        ps.particleColor = UIColor(red: 0.96, green: 0.87, blue: 0.68, alpha: 0.28)
+        ps.emitterShape = SCNBox(width: 1.8, height: 0.8, length: 1.1, chamferRadius: 0.0)
         ps.birthLocation = .volume
-        ps.particleVelocity = 0.04
-        ps.particleVelocityVariation = 0.03
+        ps.particleVelocity = 0.022
+        ps.particleVelocityVariation = 0.014
         ps.spreadingAngle = 180.0
-        ps.acceleration = SCNVector3(0.015, 0.012, 0.0)
+        ps.acceleration = SCNVector3(0.008, 0.006, 0.0)
         ps.blendMode = .additive
         ps.isAffectedByGravity = false
         ps.isLightingEnabled = false
         return ps
     }
 
-    // MARK: - Rear-Right Borosilicate Specimen Satisfaction Jar
+    // MARK: - Rear-Right Borosilicate Specimen Satisfaction Jar (Visibly Framed in Gallery Composition)
 
     private func buildSatisfactionJar() {
         clearChildren(of: jarRoot)
-        jarRoot.simdPosition = SIMD3<Float>(1.66, 0.0, -1.48)
+        jarRoot.simdPosition = SIMD3<Float>(0.54, 0.0, -0.46)
 
         let brassMat = ProceduralASMRTextures.makePBRMaterial(preset: .antiqueBrass, quality: 1)
 
         // Grounded glass base foot disc
-        let baseDiscMat = makeGlassMaterial(tintHex: 0xD8E8EE, transparency: 0.42, roughness: 0.08)
-        let baseDisc = SCNNode(geometry: SCNCylinder(radius: 0.38, height: 0.045))
+        let baseDiscMat = makeGlassMaterial(tintHex: 0xB8D4E0, transparency: 0.36, roughness: 0.08)
+        let baseDisc = SCNNode(geometry: SCNCylinder(radius: 0.132, height: 0.018))
         baseDisc.geometry?.materials = [baseDiscMat]
-        baseDisc.simdPosition = SIMD3<Float>(0.0, 0.0225, 0.0)
+        baseDisc.simdPosition = SIMD3<Float>(0.0, 0.009, 0.0)
         jarRoot.addChildNode(baseDisc)
 
         // Fill container sits inside glass walls (renders first before outer transparent wall)
-        jarFillContainer.simdPosition = SIMD3<Float>(0.0, 0.048, 0.0)
+        jarFillContainer.simdPosition = SIMD3<Float>(0.0, 0.019, 0.0)
         jarRoot.addChildNode(jarFillContainer)
 
         // Translucent borosilicate cylindrical wall (writesToDepthBuffer = false for crystal clarity)
-        let wallGeo = SCNTube(innerRadius: 0.355, outerRadius: 0.382, height: 1.04)
-        wallGeo.radialSegmentCount = 36
-        let wallMat = makeGlassMaterial(tintHex: 0xE6F2F6, transparency: 0.24, roughness: 0.05)
+        let wallGeo = SCNTube(innerRadius: 0.122, outerRadius: 0.132, height: 0.355)
+        wallGeo.radialSegmentCount = 32
+        let wallMat = makeGlassMaterial(tintHex: 0xCEE4EE, transparency: 0.22, roughness: 0.05)
         wallMat.writesToDepthBuffer = false
         wallGeo.materials = [wallMat]
         let wallNode = SCNNode(geometry: wallGeo)
         wallNode.renderingOrder = 10
-        wallNode.simdPosition = SIMD3<Float>(0.0, 0.565, 0.0)
+        wallNode.simdPosition = SIMD3<Float>(0.0, 0.196, 0.0)
         jarRoot.addChildNode(wallNode)
 
         // Brushed antique brass apothecary neck collar + lid ring
-        let neckCollar = SCNNode(geometry: SCNTorus(ringRadius: 0.372, pipeRadius: 0.022))
+        let neckCollar = SCNNode(geometry: SCNTorus(ringRadius: 0.128, pipeRadius: 0.008))
         neckCollar.geometry?.materials = [brassMat]
-        neckCollar.simdPosition = SIMD3<Float>(0.0, 1.09, 0.0)
+        neckCollar.simdPosition = SIMD3<Float>(0.0, 0.376, 0.0)
         jarRoot.addChildNode(neckCollar)
 
-        let lidDisc = SCNNode(geometry: SCNCylinder(radius: 0.355, height: 0.042))
+        let lidDisc = SCNNode(geometry: SCNCylinder(radius: 0.122, height: 0.016))
         lidDisc.geometry?.materials = [brassMat]
-        lidDisc.simdPosition = SIMD3<Float>(0.0, 1.125, 0.0)
+        lidDisc.simdPosition = SIMD3<Float>(0.0, 0.388, 0.0)
         jarRoot.addChildNode(lidDisc)
 
-        let lidKnob = SCNNode(geometry: SCNSphere(radius: 0.068))
+        let lidKnob = SCNNode(geometry: SCNSphere(radius: 0.024))
         lidKnob.geometry?.materials = [brassMat]
-        lidKnob.simdPosition = SIMD3<Float>(0.0, 1.185, 0.0)
+        lidKnob.simdPosition = SIMD3<Float>(0.0, 0.410, 0.0)
         jarRoot.addChildNode(lidKnob)
     }
 
@@ -1395,7 +1479,7 @@ public final class NieNieSceneController: NSObject {
         let effectiveCount = max(completedCount, hexes.count)
         guard effectiveCount > 0 else { return }
 
-        let fallbackHexes: [UInt32] = [0x5C9E62, 0xB8E2F2, 0xD4922A, 0x9B84B8, 0xCFA48B, 0xB82D2B]
+        let fallbackHexes: [UInt32] = [0x3D7A44, 0x5B98B4, 0xA86A1E, 0x76549E, 0xB88B72, 0xA42A28]
         let displayHexes: [UInt32]
         if hexes.isEmpty {
             displayHexes = (0..<min(12, effectiveCount)).map { fallbackHexes[$0 % fallbackHexes.count] }
@@ -1403,17 +1487,17 @@ public final class NieNieSceneController: NSObject {
             displayHexes = Array(hexes.suffix(12))
         }
 
-        let maxFillHeight: Float = 0.88
+        let maxFillHeight: Float = 0.30
         let layerCount = displayHexes.count
-        let layerHeight = min(0.11, maxFillHeight / Float(max(4, layerCount)))
+        let layerHeight = min(0.040, maxFillHeight / Float(max(4, layerCount)))
         var localRng = ScenePRNG(seed: UInt64(layerCount) &* 7919 &+ 31337)
 
         for (index, hex) in displayHexes.enumerated() {
             let yBase = Float(index) * layerHeight
-            let mat = makeSolidPBRMaterial(hex: hex, roughness: 0.36, metalness: 0.05)
+            let mat = makeSolidPBRMaterial(hex: hex, roughness: 0.38, metalness: 0.04)
 
             // Compacted colorful crystal crumb stratum disc
-            let stratumGeo = SCNCylinder(radius: 0.338, height: CGFloat(layerHeight * 0.94))
+            let stratumGeo = SCNCylinder(radius: 0.116, height: CGFloat(layerHeight * 0.94))
             stratumGeo.radialSegmentCount = 24
             stratumGeo.materials = [mat]
             let stratum = SCNNode(geometry: stratumGeo)
@@ -1422,17 +1506,15 @@ public final class NieNieSceneController: NSObject {
 
             // Delicate faceted crystal nuggets peeking along the top rim of the stratum
             let nuggetCount = index == layerCount - 1 ? 6 : 2
-            for _ in 0..<nuggetCount {
+            for nIdx in 0..<nuggetCount {
                 let angle = localRng.range(0.0, Float.pi * 2.0)
-                let radius = localRng.range(0.06, 0.24)
-                let size = localRng.range(0.045, 0.082)
-                let chipGeo = SCNBox(
-                    width: CGFloat(size),
-                    height: CGFloat(size * 0.72),
-                    length: CGFloat(size * 0.88),
-                    chamferRadius: CGFloat(size * 0.16)
+                let radius = localRng.range(0.02, 0.082)
+                let size = localRng.range(0.016, 0.028)
+                let chipGeo = Self.makeFacetedShardGeometry(
+                    seed: UInt64(index * 31 + nIdx * 97 + 13),
+                    size: size
                 )
-                chipGeo.materials = [mat]
+                chipGeo.materials = [mat, mat]
                 let chip = SCNNode(geometry: chipGeo)
                 chip.simdPosition = SIMD3<Float>(
                     cos(angle) * radius,
@@ -1449,7 +1531,7 @@ public final class NieNieSceneController: NSObject {
         }
     }
 
-    // MARK: - Bespoke 3D Hero Meshes for All 34 SpecimenGeometryKinds
+    // MARK: - Bespoke 3D Hero Meshes for All 34 SpecimenGeometryKinds (Strictly 0.62–0.85 Bounding Width)
 
     private func rebuildHeroSpecimen(
         specimen: ASMRSpecimen,
@@ -1464,7 +1546,9 @@ public final class NieNieSceneController: NSObject {
         cellRestPositions.removeAll(keepingCapacity: true)
         cellRestScales.removeAll(keepingCapacity: true)
         lastPoppedMask = Array(repeating: false, count: max(1, specimen.popCellCount))
-        heroCarveGrooveNode = nil
+        heroCarveGrooveNodes.removeAll(keepingCapacity: true)
+        crystalStressPlanes.removeAll(keepingCapacity: true)
+        crystalStressMaterials.removeAll(keepingCapacity: true)
 
         if preserveDebris == false {
             clearAllDebris()
@@ -1472,14 +1556,12 @@ public final class NieNieSceneController: NSObject {
 
         let q = quality.qualityIndex
         let primaryMat = ProceduralASMRTextures.makeSpecimenMaterial(for: specimen, crackIntensity: 0.0, quality: q)
-        let innerMat = makeSolidPBRMaterial(
-            hex: specimen.innerHex,
-            roughness: CGFloat(max(0.14, 0.62 - specimen.wetness * 0.42)),
-            metalness: 0.02
-        )
+        enforceOpticalOverrides(on: primaryMat, for: specimen)
+        let innerMat = ProceduralASMRTextures.makeSpecimenInnerMaterial(for: specimen, quality: q)
         heroPrimaryMaterial = primaryMat
         heroInnerMaterial = innerMat
 
+        specimenScaleNode.name = "hero_\(specimen.id)"
         specimenScaleNode.isHidden = false
         specimenScaleNode.opacity = 1.0
         specimenScaleNode.simdScale = SIMD3<Float>(repeating: 1.0)
@@ -1491,156 +1573,241 @@ public final class NieNieSceneController: NSObject {
 
         switch specimen.geometryKind {
         case .frostedGrape:
-            heroMeshBoundsSize = SIMD3<Float>(1.56, 1.04, 1.38)
-            let frostCoatMat = makeGlassMaterial(tintHex: specimen.particleHex, transparency: 0.26, roughness: 0.34)
-            frostCoatMat.writesToDepthBuffer = false
+            // Sculptural cluster of 1 hero plump emerald grape + 3 nestled companion emerald grapes
+            // ZERO opaque white frostCoat sphere — real mouth-watering sub-zero Shine Muscat!
+            heroMeshBoundsSize = SIMD3<Float>(0.78, 0.44, 0.64)
 
-            // Hero plump emerald oval grape + 2 nestled frosted companion berries
             let berrySpecs: [(pos: SIMD3<Float>, scale: SIMD3<Float>, rot: SIMD3<Float>)] = [
-                (SIMD3<Float>(0.0, 0.48, 0.05), SIMD3<Float>(0.76, 0.56, 0.62), SIMD3<Float>(0.08, 0.22, -0.10)),
-                (SIMD3<Float>(-0.54, 0.36, -0.22), SIMD3<Float>(0.50, 0.40, 0.44), SIMD3<Float>(-0.12, -0.45, 0.14)),
-                (SIMD3<Float>(0.52, 0.34, -0.20), SIMD3<Float>(0.48, 0.38, 0.42), SIMD3<Float>(0.10, 0.52, -0.18))
+                (SIMD3<Float>(0.02, 0.20, 0.09), SIMD3<Float>(0.245, 0.205, 0.220), SIMD3<Float>(0.08, 0.22, -0.08)),
+                (SIMD3<Float>(-0.22, 0.16, -0.07), SIMD3<Float>(0.180, 0.158, 0.170), SIMD3<Float>(-0.10, -0.42, 0.14)),
+                (SIMD3<Float>(0.23, 0.155, -0.05), SIMD3<Float>(0.175, 0.154, 0.164), SIMD3<Float>(0.08, 0.46, -0.15)),
+                (SIMD3<Float>(-0.03, 0.225, -0.16), SIMD3<Float>(0.168, 0.152, 0.160), SIMD3<Float>(-0.14, 0.14, 0.06))
             ]
             for spec in berrySpecs {
-                let berry = SCNNode(geometry: SCNSphere(radius: 1.0))
-                (berry.geometry as? SCNSphere)?.segmentCount = 40
-                berry.geometry?.materials = [primaryMat]
+                let sphere = SCNSphere(radius: 1.0)
+                sphere.segmentCount = 42
+                sphere.materials = [primaryMat]
+                let berry = SCNNode(geometry: sphere)
                 berry.simdScale = spec.scale
                 berry.simdPosition = spec.pos
                 berry.simdEulerAngles = spec.rot
                 root.addChildNode(berry)
-
-                // Shimmering crystalline frost-rime outer film
-                let frostShell = SCNNode(geometry: SCNSphere(radius: 1.018))
-                (frostShell.geometry as? SCNSphere)?.segmentCount = 28
-                frostShell.geometry?.materials = [frostCoatMat]
-                frostShell.renderingOrder = 3
-                frostShell.simdScale = spec.scale
-                frostShell.simdPosition = spec.pos
-                frostShell.simdEulerAngles = spec.rot
-                root.addChildNode(frostShell)
             }
 
-            // Sculpted woody grapevine stem + curled tendril
-            let stemMat = makeSolidPBRMaterial(hex: 0x4E3A28, roughness: 0.78, metalness: 0.02)
-            let mainStem = SCNNode(geometry: SCNCylinder(radius: 0.042, height: 0.56))
+            // Sculpted woody grapevine main stem + connecting pedicels + calyx cap + delicate curled tendril
+            let stemMat = makeSolidPBRMaterial(hex: 0x463220, roughness: 0.78, metalness: 0.02)
+            let mainStem = SCNNode(geometry: SCNCylinder(radius: 0.017, height: 0.23))
             mainStem.geometry?.materials = [stemMat]
-            mainStem.simdPosition = SIMD3<Float>(-0.08, 0.96, -0.18)
-            mainStem.simdEulerAngles = SIMD3<Float>(-0.34, 0.15, 0.32)
+            mainStem.simdPosition = SIMD3<Float>(-0.04, 0.40, -0.09)
+            mainStem.simdEulerAngles = SIMD3<Float>(-0.34, 0.18, 0.30)
             root.addChildNode(mainStem)
 
-            let capDisc = SCNNode(geometry: SCNCylinder(radius: 0.085, height: 0.04))
+            let pedicelTargets: [SIMD3<Float>] = [
+                SIMD3<Float>(0.01, 0.35, 0.04),
+                SIMD3<Float>(-0.14, 0.29, -0.07),
+                SIMD3<Float>(0.14, 0.28, -0.05)
+            ]
+            for (idx, pPos) in pedicelTargets.enumerated() {
+                let ped = SCNNode(geometry: SCNCylinder(radius: 0.0085, height: 0.14))
+                ped.geometry?.materials = [stemMat]
+                ped.simdPosition = pPos
+                ped.simdEulerAngles = SIMD3<Float>(idx == 0 ? 0.42 : -0.16, 0.0, idx == 1 ? 0.62 : (idx == 2 ? -0.62 : 0.08))
+                root.addChildNode(ped)
+            }
+
+            let capDisc = SCNNode(geometry: SCNCylinder(radius: 0.032, height: 0.016))
             capDisc.geometry?.materials = [stemMat]
-            capDisc.simdPosition = SIMD3<Float>(0.0, 0.80, -0.02)
+            capDisc.simdPosition = SIMD3<Float>(0.01, 0.375, 0.06)
             root.addChildNode(capDisc)
 
-            // Sparkling frost crystal flecks nestled on the grape crown
-            let sparkleMat = makeSolidPBRMaterial(hex: specimen.particleHex, roughness: 0.16, metalness: 0.06)
-            for _ in 0..<18 {
+            let tendril = SCNNode(geometry: SCNTorus(ringRadius: 0.042, pipeRadius: 0.005))
+            tendril.geometry?.materials = [stemMat]
+            tendril.simdPosition = SIMD3<Float>(-0.10, 0.44, -0.14)
+            tendril.simdEulerAngles = SIMD3<Float>(0.62, 0.35, -0.44)
+            root.addChildNode(tendril)
+
+            // 18 delicate sparse sparkling micro-frost crystals nestled across the grape crowns
+            let frostCrystalMat = makeGlassMaterial(tintHex: 0xDDF6FF, transparency: 0.56, roughness: 0.08)
+            frostCrystalMat.writesToDepthBuffer = false
+            frostCrystalMat.clearCoat.contents = NSNumber(value: 0.9)
+            frostCrystalMat.clearCoat.intensity = 1.0
+
+            for idx in 0..<18 {
+                let targetSpec = berrySpecs[idx < 10 ? 0 : (1 + (idx % 3))]
                 let theta = localRng.range(0.0, Float.pi * 2.0)
-                let phi = localRng.range(0.15, 1.05)
-                let rX: Float = 0.77 * sin(phi) * cos(theta)
-                let rY: Float = 0.48 + 0.57 * cos(phi)
-                let rZ: Float = 0.05 + 0.63 * sin(phi) * sin(theta)
-                let speck = SCNNode(geometry: SCNBox(width: 0.032, height: 0.032, length: 0.032, chamferRadius: 0.006))
-                speck.geometry?.materials = [sparkleMat]
-                speck.simdPosition = SIMD3<Float>(rX, rY, rZ)
-                speck.simdEulerAngles = SIMD3<Float>(localRng.range(0, 3), localRng.range(0, 3), localRng.range(0, 3))
+                let phi = localRng.range(0.14, 0.95)
+                let pos = SIMD3<Float>(
+                    targetSpec.pos.x + (targetSpec.scale.x + 0.004) * sin(phi) * cos(theta),
+                    targetSpec.pos.y + (targetSpec.scale.y + 0.004) * cos(phi),
+                    targetSpec.pos.z + (targetSpec.scale.z + 0.004) * sin(phi) * sin(theta)
+                )
+                let sz = localRng.range(0.011, 0.018)
+                let crystalGeo = Self.makeFacetedShardGeometry(seed: UInt64(idx * 173 + 29), size: sz)
+                crystalGeo.materials = [frostCrystalMat, frostCrystalMat]
+                let speck = SCNNode(geometry: crystalGeo)
+                speck.renderingOrder = 2
+                speck.simdPosition = pos
+                speck.simdEulerAngles = SIMD3<Float>(localRng.range(0, 3.14), localRng.range(0, 3.14), localRng.range(0, 3.14))
                 root.addChildNode(speck)
             }
 
         case .crystalCube:
-            heroMeshBoundsSize = SIMD3<Float>(1.24, 1.24, 1.24)
-            // 16 suspended internal micro air-bubbles rendered BEFORE translucent outer ice block
-            let bubbleMat = makeSolidPBRMaterial(hex: 0xEEF9FF, roughness: 0.08, metalness: 0.04)
-            bubbleMat.transparency = 0.85
-            for _ in 0..<16 {
-                let rad = localRng.range(0.018, 0.048)
-                let b = SCNNode(geometry: SCNSphere(radius: CGFloat(rad)))
-                b.geometry?.materials = [bubbleMat]
+            // Genuinely see-through hand-carved beveled cocktail ice cube with 28 suspended micro air-bubbles,
+            // 2 angled internal frosted cleavage stress planes, and crisp specular frost bevel highlights!
+            heroMeshBoundsSize = SIMD3<Float>(0.64, 0.58, 0.64)
+
+            let cubeCenterY: Float = 0.285
+            let cubeYaw: Float = 0.26
+
+            let cubeGroup = SCNNode()
+            cubeGroup.simdPosition = SIMD3<Float>(0.0, cubeCenterY, 0.0)
+            cubeGroup.simdEulerAngles = SIMD3<Float>(0.0, cubeYaw, 0.0)
+            root.addChildNode(cubeGroup)
+
+            // 28 suspended tiny sparkling air bubbles clustered inside the ice block (render first)
+            let bubbleMat = makeGlassMaterial(tintHex: 0xE6F7FF, transparency: 0.72, roughness: 0.05)
+            bubbleMat.clearCoat.contents = NSNumber(value: 0.9)
+            bubbleMat.clearCoat.intensity = 1.0
+            for idx in 0..<28 {
+                let rad = localRng.range(0.0055, 0.0175)
+                let bSphere = SCNSphere(radius: CGFloat(rad))
+                bSphere.segmentCount = 14
+                bSphere.materials = [bubbleMat]
+                let b = SCNNode(geometry: bSphere)
                 b.renderingOrder = 0
+                let clusterTightness: Float = idx < 18 ? 0.13 : 0.20
                 b.simdPosition = SIMD3<Float>(
-                    localRng.range(-0.34, 0.34),
-                    localRng.range(0.24, 0.96),
-                    localRng.range(-0.34, 0.34)
+                    localRng.range(-clusterTightness, clusterTightness),
+                    localRng.range(-0.18, 0.18),
+                    localRng.range(-clusterTightness, clusterTightness)
                 )
-                root.addChildNode(b)
+                // Subtle natural upward directional freeze elongation
+                b.simdScale = SIMD3<Float>(0.85, 1.32, 0.85)
+                cubeGroup.addChildNode(b)
             }
 
-            // Refractive inner glacial core
-            let coreGeo = SCNBox(width: 0.76, height: 0.76, length: 0.76, chamferRadius: 0.14)
-            let coreMat = makeGlassMaterial(tintHex: specimen.innerHex, transparency: 0.34, roughness: 0.14)
-            coreMat.writesToDepthBuffer = false
-            coreGeo.materials = [coreMat]
-            let coreNode = SCNNode(geometry: coreGeo)
-            coreNode.renderingOrder = 1
-            coreNode.simdPosition = SIMD3<Float>(0.0, 0.60, 0.0)
-            coreNode.simdEulerAngles = SIMD3<Float>(0.12, 0.36, -0.08)
-            root.addChildNode(coreNode)
+            // 2 angled thin internal frosted stress cleavage sheets that brighten as crackCount increases!
+            let stressConfigs: [(pos: SIMD3<Float>, size: SIMD3<Float>, rot: SIMD3<Float>)] = [
+                (SIMD3<Float>(-0.02, 0.01, 0.01), SIMD3<Float>(0.42, 0.39, 0.006), SIMD3<Float>(0.34, 0.52, 0.28)),
+                (SIMD3<Float>(0.03, -0.02, -0.02), SIMD3<Float>(0.36, 0.34, 0.006), SIMD3<Float>(-0.28, -0.78, -0.36))
+            ]
+            for cfg in stressConfigs {
+                let planeGeo = SCNBox(
+                    width: CGFloat(cfg.size.x),
+                    height: CGFloat(cfg.size.y),
+                    length: CGFloat(cfg.size.z),
+                    chamferRadius: 0.002
+                )
+                let stressMat = SCNMaterial()
+                stressMat.lightingModel = .physicallyBased
+                stressMat.diffuse.contents = uiColor(hex: 0xB8E6FA, alpha: 0.78)
+                stressMat.roughness.contents = NSNumber(value: 0.18)
+                stressMat.metalness.contents = NSNumber(value: 0.05)
+                stressMat.emission.contents = uiColor(hex: 0x9CDDF5)
+                stressMat.emission.intensity = 0.0
+                stressMat.transparency = 0.24
+                stressMat.transparencyMode = .aOne
+                stressMat.blendMode = .alpha
+                stressMat.writesToDepthBuffer = false
+                stressMat.isDoubleSided = true
+                planeGeo.materials = [stressMat]
 
-            // Outer hand-carved chamfered crystal ice cube rendered cleanly over bubbles & core
-            let cubeGeo = SCNBox(width: 1.20, height: 1.20, length: 1.20, chamferRadius: 0.095)
+                let planeNode = SCNNode(geometry: planeGeo)
+                planeNode.renderingOrder = 1
+                planeNode.simdPosition = cfg.pos
+                planeNode.simdEulerAngles = cfg.rot
+                cubeGroup.addChildNode(planeNode)
+                crystalStressPlanes.append(planeNode)
+                crystalStressMaterials.append(stressMat)
+            }
+
+            // Crisp specular frost bevel rim along upper & lower chamfer perimeter
+            let rimMat = makeGlassMaterial(tintHex: 0xD2F1FF, transparency: 0.38, roughness: 0.04)
+            rimMat.writesToDepthBuffer = false
+            rimMat.clearCoat.contents = NSNumber(value: 1.0)
+            rimMat.clearCoat.intensity = 1.0
+            let rimLen: CGFloat = 0.49
+            let rimRad: CGFloat = 0.0055
+            for ySign in [-1.0 as Float, 1.0 as Float] {
+                let yEdge = ySign * 0.258
+                for zSign in [-1.0 as Float, 1.0 as Float] {
+                    let edgeX = SCNNode(geometry: SCNCapsule(capRadius: rimRad, height: rimLen))
+                    edgeX.geometry?.materials = [rimMat]
+                    edgeX.renderingOrder = 2
+                    edgeX.simdEulerAngles = SIMD3<Float>(0.0, 0.0, Float.pi * 0.5)
+                    edgeX.simdPosition = SIMD3<Float>(0.0, yEdge, zSign * 0.268)
+                    cubeGroup.addChildNode(edgeX)
+                }
+                for xSign in [-1.0 as Float, 1.0 as Float] {
+                    let edgeZ = SCNNode(geometry: SCNCapsule(capRadius: rimRad, height: rimLen))
+                    edgeZ.geometry?.materials = [rimMat]
+                    edgeZ.renderingOrder = 2
+                    edgeZ.simdEulerAngles = SIMD3<Float>(Float.pi * 0.5, 0.0, 0.0)
+                    edgeZ.simdPosition = SIMD3<Float>(xSign * 0.268, yEdge, 0.0)
+                    cubeGroup.addChildNode(edgeZ)
+                }
+            }
+
+            // Outer hand-carved beveled cocktail ice cube (transparency = 0.36, writesToDepthBuffer = false)
+            let cubeGeo = SCNBox(width: 0.58, height: 0.56, length: 0.58, chamferRadius: 0.045)
             cubeGeo.chamferSegmentCount = 6
             cubeGeo.materials = [primaryMat]
             let cubeNode = SCNNode(geometry: cubeGeo)
             cubeNode.renderingOrder = 3
-            cubeNode.simdPosition = SIMD3<Float>(0.0, 0.60, 0.0)
-            cubeNode.simdEulerAngles = SIMD3<Float>(0.0, 0.24, 0.0)
-            root.addChildNode(cubeNode)
+            cubeGroup.addChildNode(cubeNode)
 
         case .hawthornSkewer:
-            heroMeshBoundsSize = SIMD3<Float>(2.10, 0.86, 0.86)
-            let bambooMat = makeSolidPBRMaterial(hex: 0xC6A26B, roughness: 0.64, metalness: 0.02)
-            let sugarShellMat = makeGlassMaterial(tintHex: specimen.innerHex, transparency: 0.32, roughness: 0.04)
+            heroMeshBoundsSize = SIMD3<Float>(0.84, 0.36, 0.36)
+            let bambooMat = makeSolidPBRMaterial(hex: 0xB89058, roughness: 0.64, metalness: 0.02)
+            let sugarShellMat = makeGlassMaterial(tintHex: specimen.innerHex, transparency: 0.30, roughness: 0.04)
             sugarShellMat.writesToDepthBuffer = false
             sugarShellMat.clearCoat.contents = NSNumber(value: 1.0)
             sugarShellMat.clearCoat.intensity = 1.0
 
-            // Slender bamboo skewer laid gracefully across the stage
-            let skewer = SCNNode(geometry: SCNCylinder(radius: 0.024, height: 2.38))
+            let skewer = SCNNode(geometry: SCNCylinder(radius: 0.011, height: 0.92))
             skewer.geometry?.materials = [bambooMat]
             skewer.simdEulerAngles = SIMD3<Float>(0.0, 0.0, Float.pi * 0.5)
-            skewer.simdPosition = SIMD3<Float>(-0.08, 0.36, 0.0)
+            skewer.simdPosition = SIMD3<Float>(-0.03, 0.16, 0.0)
             root.addChildNode(skewer)
 
-            // 3 plump ruby-crimson candied hawthorn berries with glossy amber sugar-glass coats
-            for xOff in [-0.62 as Float, 0.0 as Float, 0.62 as Float] {
-                let berry = SCNNode(geometry: SCNSphere(radius: 0.33))
-                (berry.geometry as? SCNSphere)?.segmentCount = 34
-                berry.geometry?.materials = [primaryMat]
+            for xOff in [-0.25 as Float, 0.0 as Float, 0.25 as Float] {
+                let berrySphere = SCNSphere(radius: 0.135)
+                berrySphere.segmentCount = 34
+                berrySphere.materials = [primaryMat]
+                let berry = SCNNode(geometry: berrySphere)
                 berry.renderingOrder = 0
                 berry.simdScale = SIMD3<Float>(0.94, 1.0, 1.0)
-                berry.simdPosition = SIMD3<Float>(xOff, 0.36, 0.0)
+                berry.simdPosition = SIMD3<Float>(xOff, 0.16, 0.0)
                 root.addChildNode(berry)
 
-                let glaze = SCNNode(geometry: SCNSphere(radius: 0.355))
-                (glaze.geometry as? SCNSphere)?.segmentCount = 30
-                glaze.geometry?.materials = [sugarShellMat]
+                let glazeSphere = SCNSphere(radius: 0.146)
+                glazeSphere.segmentCount = 30
+                glazeSphere.materials = [sugarShellMat]
+                let glaze = SCNNode(geometry: glazeSphere)
                 glaze.renderingOrder = 3
                 glaze.simdScale = SIMD3<Float>(0.96, 1.01, 1.01)
-                glaze.simdPosition = SIMD3<Float>(xOff, 0.36, 0.0)
+                glaze.simdPosition = SIMD3<Float>(xOff, 0.16, 0.0)
                 root.addChildNode(glaze)
             }
 
-            // Delicate spun-sugar amber drip base fillet under the berries
-            let drip = SCNNode(geometry: SCNCylinder(radius: 0.16, height: 0.028))
+            let drip = SCNNode(geometry: SCNCylinder(radius: 0.072, height: 0.012))
             drip.geometry?.materials = [sugarShellMat]
-            drip.simdPosition = SIMD3<Float>(0.0, 0.015, 0.16)
+            drip.simdPosition = SIMD3<Float>(0.0, 0.006, 0.07)
             root.addChildNode(drip)
 
         case .honeycombHex:
-            heroMeshBoundsSize = SIMD3<Float>(1.90, 0.64, 1.70)
-            // Foundation beeswax base slab
-            let baseSlabGeo = SCNCylinder(radius: 0.96, height: 0.24)
+            heroMeshBoundsSize = SIMD3<Float>(0.78, 0.28, 0.70)
+            // Grounded roasted golden beeswax foundation slab
+            let baseSlabGeo = SCNCylinder(radius: 0.39, height: 0.095)
             baseSlabGeo.radialSegmentCount = 6
             baseSlabGeo.materials = [primaryMat]
             let baseSlab = SCNNode(geometry: baseSlabGeo)
-            baseSlab.simdPosition = SIMD3<Float>(0.0, 0.12, 0.0)
+            baseSlab.simdPosition = SIMD3<Float>(0.0, 0.0475, 0.0)
             root.addChildNode(baseSlab)
 
-            // 19 individual hexagonal honey-filled cells (1 center + 6 inner + 12 outer ring)
-            let hexOffsets = buildHexLattice19(spacing: 0.345)
-            let honeyMat = makeGlassMaterial(tintHex: specimen.innerHex, transparency: 0.78, roughness: 0.06)
+            // 19 individual hexagonal honey-filled cells with deep burnt-amber wildflower honey caps (never neon!)
+            let hexOffsets = buildHexLattice19(spacing: 0.142)
+            let honeyMat = makeGlassMaterial(tintHex: 0x7A3A08, transparency: 0.86, roughness: 0.05)
             honeyMat.clearCoat.contents = NSNumber(value: 1.0)
             honeyMat.clearCoat.intensity = 1.0
 
@@ -1648,181 +1815,171 @@ public final class NieNieSceneController: NSObject {
             for i in 0..<targetCount {
                 let offset = hexOffsets[i]
                 let cellGroup = SCNNode()
-                cellGroup.simdPosition = SIMD3<Float>(offset.x, 0.24, offset.y)
+                cellGroup.simdPosition = SIMD3<Float>(offset.x, 0.095, offset.y)
 
-                // Hexagonal beeswax rim wall
-                let hexRimGeo = SCNCylinder(radius: 0.185, height: 0.28)
+                let hexRimGeo = SCNCylinder(radius: 0.075, height: 0.12)
                 hexRimGeo.radialSegmentCount = 6
                 hexRimGeo.materials = [primaryMat]
                 let hexRim = SCNNode(geometry: hexRimGeo)
-                hexRim.simdPosition = SIMD3<Float>(0.0, 0.14, 0.0)
+                hexRim.simdPosition = SIMD3<Float>(0.0, 0.06, 0.0)
                 cellGroup.addChildNode(hexRim)
 
-                // Glossy golden honey meniscus cap
-                let capGeo = SCNCylinder(radius: 0.155, height: 0.055)
+                let capGeo = SCNCylinder(radius: 0.061, height: 0.024)
                 capGeo.radialSegmentCount = 6
                 capGeo.materials = [honeyMat]
                 let cap = SCNNode(geometry: capGeo)
-                cap.simdPosition = SIMD3<Float>(0.0, 0.285, 0.0)
+                cap.simdPosition = SIMD3<Float>(0.0, 0.122, 0.0)
                 cellGroup.addChildNode(cap)
 
                 root.addChildNode(cellGroup)
                 registerPopCellNode(cellGroup)
             }
 
-            // Glossy honey puddle glaze hugging the comb corner
-            let puddle = SCNNode(geometry: SCNCylinder(radius: 0.34, height: 0.022))
+            // Rich dark wildflower honey glaze pool hugging the front-right comb corner
+            let puddle = SCNNode(geometry: SCNCylinder(radius: 0.145, height: 0.010))
             puddle.geometry?.materials = [honeyMat]
-            puddle.simdPosition = SIMD3<Float>(0.76, 0.012, 0.56)
+            puddle.simdPosition = SIMD3<Float>(0.30, 0.005, 0.22)
             root.addChildNode(puddle)
 
         case .chocolateDome:
-            heroMeshBoundsSize = SIMD3<Float>(1.48, 0.86, 1.48)
-            // Dark cacao sable base biscuit
+            heroMeshBoundsSize = SIMD3<Float>(0.68, 0.40, 0.68)
             let baseMat = makeSolidPBRMaterial(hex: specimen.innerHex, roughness: 0.68, metalness: 0.02)
-            let biscuit = SCNNode(geometry: SCNCylinder(radius: 0.74, height: 0.12))
+            let biscuit = SCNNode(geometry: SCNCylinder(radius: 0.34, height: 0.055))
             biscuit.geometry?.materials = [baseMat]
-            biscuit.simdPosition = SIMD3<Float>(0.0, 0.06, 0.0)
+            biscuit.simdPosition = SIMD3<Float>(0.0, 0.0275, 0.0)
             root.addChildNode(biscuit)
 
-            // Tempered matcha couverture dome
-            let dome = SCNNode(geometry: SCNSphere(radius: 0.70))
-            (dome.geometry as? SCNSphere)?.segmentCount = 44
-            dome.geometry?.materials = [primaryMat]
+            let domeGeo = SCNSphere(radius: 0.32)
+            domeGeo.segmentCount = 42
+            domeGeo.materials = [primaryMat]
+            let dome = SCNNode(geometry: domeGeo)
             dome.simdScale = SIMD3<Float>(1.0, 0.78, 1.0)
-            dome.simdPosition = SIMD3<Float>(0.0, 0.38, 0.0)
+            dome.simdPosition = SIMD3<Float>(0.0, 0.175, 0.0)
             root.addChildNode(dome)
 
-            // Delicate edible gold-leaf ribbon resting across the crown
             let goldLeafMat = ProceduralASMRTextures.makePBRMaterial(preset: .antiqueBrass, quality: q)
-            let leafRibbon = SCNNode(geometry: SCNBox(width: 0.26, height: 0.012, length: 0.09, chamferRadius: 0.004))
+            let leafRibbon = SCNNode(geometry: SCNBox(width: 0.12, height: 0.006, length: 0.042, chamferRadius: 0.002))
             leafRibbon.geometry?.materials = [goldLeafMat]
-            leafRibbon.simdPosition = SIMD3<Float>(0.04, 0.925, 0.02)
+            leafRibbon.simdPosition = SIMD3<Float>(0.02, 0.422, 0.01)
             leafRibbon.simdEulerAngles = SIMD3<Float>(0.06, 0.42, -0.05)
             root.addChildNode(leafRibbon)
 
         case .powderCompact:
-            heroMeshBoundsSize = SIMD3<Float>(1.56, 0.44, 1.56)
+            heroMeshBoundsSize = SIMD3<Float>(0.72, 0.22, 0.72)
             let brassMat = ProceduralASMRTextures.makePBRMaterial(preset: .antiqueBrass, quality: q)
 
-            // Persistent luxury antique brass compact pan (remains on tray even after powder shatters!)
-            let panBase = SCNNode(geometry: SCNCylinder(radius: 0.80, height: 0.16))
+            // Persistent luxury antique brass compact pan
+            let panBase = SCNNode(geometry: SCNCylinder(radius: 0.36, height: 0.072))
             panBase.geometry?.materials = [brassMat]
-            panBase.simdPosition = SIMD3<Float>(0.0, 0.08, 0.0)
+            panBase.simdPosition = SIMD3<Float>(0.0, 0.036, 0.0)
             specimenRemnantNode.addChildNode(panBase)
 
-            let panRim = SCNNode(geometry: SCNTorus(ringRadius: 0.78, pipeRadius: 0.042))
+            let panRim = SCNNode(geometry: SCNTorus(ringRadius: 0.35, pipeRadius: 0.020))
             panRim.geometry?.materials = [brassMat]
-            panRim.simdPosition = SIMD3<Float>(0.0, 0.17, 0.0)
+            panRim.simdPosition = SIMD3<Float>(0.0, 0.078, 0.0)
             specimenRemnantNode.addChildNode(panRim)
 
-            // Velvety baked mineral powder dome inside the pan
-            let cake = SCNNode(geometry: SCNSphere(radius: 0.73))
-            (cake.geometry as? SCNSphere)?.segmentCount = 42
-            cake.geometry?.materials = [primaryMat]
+            let cakeSphere = SCNSphere(radius: 0.33)
+            cakeSphere.segmentCount = 40
+            cakeSphere.materials = [primaryMat]
+            let cake = SCNNode(geometry: cakeSphere)
             cake.simdScale = SIMD3<Float>(1.0, 0.34, 1.0)
-            cake.simdPosition = SIMD3<Float>(0.0, 0.17, 0.0)
+            cake.simdPosition = SIMD3<Float>(0.0, 0.078, 0.0)
             root.addChildNode(cake)
 
-            // Subtle embossed concentric ripple ring on baked powder
-            let embossRing = SCNNode(geometry: SCNTorus(ringRadius: 0.44, pipeRadius: 0.018))
+            let embossRing = SCNNode(geometry: SCNTorus(ringRadius: 0.20, pipeRadius: 0.008))
             embossRing.geometry?.materials = [primaryMat]
-            embossRing.simdPosition = SIMD3<Float>(0.0, 0.37, 0.0)
+            embossRing.simdPosition = SIMD3<Float>(0.0, 0.17, 0.0)
             root.addChildNode(embossRing)
 
         case .cremeBruleeDish:
-            heroMeshBoundsSize = SIMD3<Float>(1.68, 0.62, 1.68)
-            let porcelainMat = makeSolidPBRMaterial(hex: 0xEAE4D8, roughness: 0.18, metalness: 0.02)
+            heroMeshBoundsSize = SIMD3<Float>(0.74, 0.28, 0.74)
+            let porcelainMat = makeSolidPBRMaterial(hex: 0xD2CBBF, roughness: 0.22, metalness: 0.02)
 
-            // Persistent fluted ceramic ramekin stays on tray while caramel crust shatters!
-            let dishWall = SCNNode(geometry: SCNTube(innerRadius: 0.72, outerRadius: 0.83, height: 0.56))
-            (dishWall.geometry as? SCNTube)?.radialSegmentCount = 36
-            dishWall.geometry?.materials = [porcelainMat]
-            dishWall.simdPosition = SIMD3<Float>(0.0, 0.28, 0.0)
+            // Persistent fluted ceramic ramekin
+            let dishWallGeo = SCNTube(innerRadius: 0.32, outerRadius: 0.368, height: 0.25)
+            dishWallGeo.radialSegmentCount = 36
+            dishWallGeo.materials = [porcelainMat]
+            let dishWall = SCNNode(geometry: dishWallGeo)
+            dishWall.simdPosition = SIMD3<Float>(0.0, 0.125, 0.0)
             specimenRemnantNode.addChildNode(dishWall)
 
-            let dishBottom = SCNNode(geometry: SCNCylinder(radius: 0.80, height: 0.08))
+            let dishBottom = SCNNode(geometry: SCNCylinder(radius: 0.355, height: 0.036))
             dishBottom.geometry?.materials = [porcelainMat]
-            dishBottom.simdPosition = SIMD3<Float>(0.0, 0.04, 0.0)
+            dishBottom.simdPosition = SIMD3<Float>(0.0, 0.018, 0.0)
             specimenRemnantNode.addChildNode(dishBottom)
 
-            // Exterior vertical porcelain flutes
             for idx in 0..<24 {
                 let angle = (Float(idx) / 24.0) * Float.pi * 2.0
-                let rib = SCNNode(geometry: SCNCylinder(radius: 0.024, height: 0.48))
+                let rib = SCNNode(geometry: SCNCylinder(radius: 0.011, height: 0.215))
                 rib.geometry?.materials = [porcelainMat]
-                rib.simdPosition = SIMD3<Float>(cos(angle) * 0.825, 0.27, sin(angle) * 0.825)
+                rib.simdPosition = SIMD3<Float>(cos(angle) * 0.366, 0.12, sin(angle) * 0.366)
                 specimenRemnantNode.addChildNode(rib)
             }
 
-            // Silky vanilla bean custard bed inside the ramekin
-            let custard = SCNNode(geometry: SCNCylinder(radius: 0.72, height: 0.38))
+            let custard = SCNNode(geometry: SCNCylinder(radius: 0.318, height: 0.17))
             custard.geometry?.materials = [innerMat]
-            custard.simdPosition = SIMD3<Float>(0.0, 0.26, 0.0)
+            custard.simdPosition = SIMD3<Float>(0.0, 0.115, 0.0)
             specimenRemnantNode.addChildNode(custard)
 
-            // Mirror-hard torched amber caramel crust disc (this shatters!)
-            let crust = SCNNode(geometry: SCNCylinder(radius: 0.715, height: 0.075))
-            (crust.geometry as? SCNCylinder)?.radialSegmentCount = 40
-            crust.geometry?.materials = [primaryMat]
-            crust.simdPosition = SIMD3<Float>(0.0, 0.495, 0.0)
+            let crustGeo = SCNCylinder(radius: 0.316, height: 0.034)
+            crustGeo.radialSegmentCount = 38
+            crustGeo.materials = [primaryMat]
+            let crust = SCNNode(geometry: crustGeo)
+            crust.simdPosition = SIMD3<Float>(0.0, 0.222, 0.0)
             root.addChildNode(crust)
 
-            // Subtle torched sugar blisters on caramel crust
-            let blisterMat = makeSolidPBRMaterial(hex: 0x6B3210, roughness: 0.14, metalness: 0.02)
+            let blisterMat = makeSolidPBRMaterial(hex: 0x5A270B, roughness: 0.14, metalness: 0.02)
             for _ in 0..<10 {
                 let a = localRng.range(0, Float.pi * 2.0)
-                let r = localRng.range(0.08, 0.56)
-                let b = SCNNode(geometry: SCNSphere(radius: CGFloat(localRng.range(0.025, 0.048))))
+                let r = localRng.range(0.04, 0.25)
+                let b = SCNNode(geometry: SCNSphere(radius: CGFloat(localRng.range(0.012, 0.022))))
                 b.geometry?.materials = [blisterMat]
                 b.simdScale = SIMD3<Float>(1.0, 0.35, 1.0)
-                b.simdPosition = SIMD3<Float>(cos(a) * r, 0.532, sin(a) * r)
+                b.simdPosition = SIMD3<Float>(cos(a) * r, 0.238, sin(a) * r)
                 root.addChildNode(b)
             }
 
         case .baguetteLoaf:
-            heroMeshBoundsSize = SIMD3<Float>(2.12, 0.58, 0.72)
-            // Classic elongated hearth sourdough baguette along X
-            let loaf = SCNNode(geometry: SCNCapsule(capRadius: 0.33, height: 2.12))
-            (loaf.geometry as? SCNCapsule)?.radialSegmentCount = 32
-            loaf.geometry?.materials = [primaryMat]
+            heroMeshBoundsSize = SIMD3<Float>(0.84, 0.25, 0.31)
+            let loafGeo = SCNCapsule(capRadius: 0.138, height: 0.84)
+            loafGeo.radialSegmentCount = 30
+            loafGeo.materials = [primaryMat]
+            let loaf = SCNNode(geometry: loafGeo)
             loaf.simdEulerAngles = SIMD3<Float>(0.0, 0.0, Float.pi * 0.5)
             loaf.simdScale = SIMD3<Float>(0.84, 1.0, 1.08)
-            loaf.simdPosition = SIMD3<Float>(0.0, 0.28, 0.0)
+            loaf.simdPosition = SIMD3<Float>(0.0, 0.12, 0.0)
             root.addChildNode(loaf)
 
-            // 4 diagonal blistered baker's slashes ("grignes") along the crust
             for i in 0..<4 {
-                let xPos = -0.62 + Float(i) * 0.41
-                let slash = SCNNode(geometry: SCNCapsule(capRadius: 0.055, height: 0.38))
+                let xPos = -0.24 + Float(i) * 0.16
+                let slash = SCNNode(geometry: SCNCapsule(capRadius: 0.024, height: 0.16))
                 slash.geometry?.materials = [innerMat]
                 slash.simdEulerAngles = SIMD3<Float>(Float.pi * 0.5, 0.48, 0.0)
                 slash.simdScale = SIMD3<Float>(1.0, 0.42, 1.0)
-                slash.simdPosition = SIMD3<Float>(xPos, 0.54, 0.0)
+                slash.simdPosition = SIMD3<Float>(xPos, 0.232, 0.0)
                 root.addChildNode(slash)
             }
 
         case .saltBlock:
-            heroMeshBoundsSize = SIMD3<Float>(1.64, 0.92, 1.24)
-            // Compacted mineral sea-salt plinth base
-            let base = SCNNode(geometry: SCNBox(width: 1.56, height: 0.46, length: 1.16, chamferRadius: 0.04))
+            heroMeshBoundsSize = SIMD3<Float>(0.74, 0.40, 0.56)
+            let base = SCNNode(geometry: SCNBox(width: 0.70, height: 0.20, length: 0.52, chamferRadius: 0.018))
             base.geometry?.materials = [primaryMat]
-            base.simdPosition = SIMD3<Float>(0.0, 0.23, 0.0)
+            base.simdPosition = SIMD3<Float>(0.0, 0.10, 0.0)
             root.addChildNode(base)
 
-            // 9 stepped Maldon crystal salt pyramids crowning the block
-            let crystalMat = makeGlassMaterial(tintHex: specimen.particleHex, transparency: 0.84, roughness: 0.14)
+            let crystalMat = makeGlassMaterial(tintHex: 0xC8D2D8, transparency: 0.80, roughness: 0.14)
             for i in 0..<9 {
                 let col = Float(i % 3) - 1.0
                 let row = Float(i / 3) - 1.0
-                let w = localRng.range(0.32, 0.46)
-                let h = localRng.range(0.26, 0.46)
+                let w = localRng.range(0.14, 0.20)
+                let h = localRng.range(0.11, 0.20)
                 let pyr = SCNNode(geometry: SCNPyramid(width: CGFloat(w), height: CGFloat(h), length: CGFloat(w)))
                 pyr.geometry?.materials = [crystalMat]
                 pyr.simdPosition = SIMD3<Float>(
-                    col * 0.44 + localRng.range(-0.05, 0.05),
-                    0.45,
-                    row * 0.32 + localRng.range(-0.04, 0.04)
+                    col * 0.20 + localRng.range(-0.02, 0.02),
+                    0.20,
+                    row * 0.14 + localRng.range(-0.02, 0.02)
                 )
                 pyr.simdEulerAngles = SIMD3<Float>(
                     localRng.range(-0.10, 0.10),
@@ -1833,144 +1990,191 @@ public final class NieNieSceneController: NSObject {
             }
 
         case .mapleLeaf:
-            heroMeshBoundsSize = SIMD3<Float>(1.82, 0.34, 1.72)
-            // Sculpted 5-lobed Kyoto autumn maple leaf via clean beveled SCNShape
+            heroMeshBoundsSize = SIMD3<Float>(0.80, 0.16, 0.76)
             let leafShape = makeMapleLeafShape()
             leafShape.materials = [primaryMat]
             let leafNode = SCNNode(geometry: leafShape)
             leafNode.simdEulerAngles = SIMD3<Float>(-Float.pi * 0.5 + 0.12, 0.18, 0.05)
-            leafNode.simdPosition = SIMD3<Float>(0.0, 0.15, 0.08)
+            leafNode.simdPosition = SIMD3<Float>(0.0, 0.068, 0.04)
             root.addChildNode(leafNode)
 
-            // Delicate woody petiole stem & radiating dry leaf veins
             let veinMat = makeSolidPBRMaterial(hex: 0x6E2418, roughness: 0.80, metalness: 0.0)
-            let petiole = SCNNode(geometry: SCNCylinder(radius: 0.022, height: 0.52))
+            let petiole = SCNNode(geometry: SCNCylinder(radius: 0.010, height: 0.24))
             petiole.geometry?.materials = [veinMat]
             petiole.simdEulerAngles = SIMD3<Float>(Float.pi * 0.5 - 0.12, 0.18, 0.0)
-            petiole.simdPosition = SIMD3<Float>(-0.06, 0.07, 0.72)
+            petiole.simdPosition = SIMD3<Float>(-0.025, 0.032, 0.32)
             root.addChildNode(petiole)
 
             for angle in [-1.05 as Float, -0.52, 0.0, 0.52, 1.05] {
-                let vein = SCNNode(geometry: SCNCylinder(radius: 0.012, height: 0.68))
+                let vein = SCNNode(geometry: SCNCylinder(radius: 0.0055, height: 0.30))
                 vein.geometry?.materials = [veinMat]
                 vein.simdEulerAngles = SIMD3<Float>(Float.pi * 0.5, angle + 0.18, 0.0)
-                vein.simdPosition = SIMD3<Float>(sin(angle) * 0.28, 0.17, 0.06 - cos(angle) * 0.28)
+                vein.simdPosition = SIMD3<Float>(sin(angle) * 0.125, 0.076, 0.03 - cos(angle) * 0.125)
                 root.addChildNode(vein)
             }
 
         case .bubbleSheet:
-            heroMeshBoundsSize = SIMD3<Float>(1.96, 0.34, 1.96)
-            // Translucent polymer backing sheet resting flush on the studio tray
-            let sheetMat = makeGlassMaterial(tintHex: specimen.primaryHex, transparency: 0.42, roughness: 0.16)
-            let sheet = SCNNode(geometry: SCNBox(width: 1.96, height: 0.036, length: 1.96, chamferRadius: 0.012))
+            // Compact framed clear-blue polymer sheet (0.84 x 0.84) with 5x5 raised glossy hemispherical air-bubbles
+            // casting crisp shadows onto dark velvet, visibly flattening into creased empty rings when popped!
+            heroMeshBoundsSize = SIMD3<Float>(0.84, 0.11, 0.84)
+
+            let sheetMat = makeGlassMaterial(tintHex: 0x385872, transparency: 0.46, roughness: 0.12)
+            let sheet = SCNNode(geometry: SCNBox(width: 0.84, height: 0.012, length: 0.84, chamferRadius: 0.004))
             sheet.geometry?.materials = [sheetMat]
-            sheet.simdPosition = SIMD3<Float>(0.0, 0.018, 0.0)
+            sheet.simdPosition = SIMD3<Float>(0.0, 0.006, 0.0)
             root.addChildNode(sheet)
 
-            // 5x5 matrix of 25 individual indexed glossy translucent air bubbles
+            // Crisp heat-sealed translucent polymer frame perimeter
+            let frameMat = makeGlassMaterial(tintHex: 0x263E52, transparency: 0.68, roughness: 0.16)
+            for zSide in [-1.0 as Float, 1.0 as Float] {
+                let edge = SCNNode(geometry: SCNBox(width: 0.84, height: 0.015, length: 0.016, chamferRadius: 0.003))
+                edge.geometry?.materials = [frameMat]
+                edge.simdPosition = SIMD3<Float>(0.0, 0.0075, zSide * 0.412)
+                root.addChildNode(edge)
+            }
+            for xSide in [-1.0 as Float, 1.0 as Float] {
+                let edge = SCNNode(geometry: SCNBox(width: 0.016, height: 0.015, length: 0.81, chamferRadius: 0.003))
+                edge.geometry?.materials = [frameMat]
+                edge.simdPosition = SIMD3<Float>(xSide * 0.412, 0.0075, 0.0)
+                root.addChildNode(edge)
+            }
+
+            let weldRingMat = makeSolidPBRMaterial(hex: 0x23384A, roughness: 0.24, metalness: 0.06)
+            weldRingMat.transparency = 0.78
+            let creaseMat = makeSolidPBRMaterial(hex: 0x1D2F3F, roughness: 0.34, metalness: 0.04)
+            creaseMat.transparency = 0.72
+
             let count = max(1, min(25, specimen.popCellCount))
             let cols = 5
-            let spacing: Float = 0.355
+            let spacing: Float = 0.152
             for idx in 0..<count {
                 let row = idx / cols
                 let col = idx % cols
                 let x = (Float(col) - 2.0) * spacing
                 let z = (Float(row) - 2.0) * spacing
 
-                let dome = SCNNode(geometry: SCNSphere(radius: 0.145))
-                (dome.geometry as? SCNSphere)?.segmentCount = 24
+                let cellGroup = SCNNode()
+                cellGroup.simdPosition = SIMD3<Float>(x, 0.013, z)
+
+                // Persistent base circular weld ring (remains visibly defined as empty ring when popped!)
+                let weldRing = SCNNode(geometry: SCNTorus(ringRadius: 0.059, pipeRadius: 0.0055))
+                weldRing.geometry?.materials = [weldRingMat]
+                weldRing.simdPosition = SIMD3<Float>(0.0, 0.002, 0.0)
+                cellGroup.addChildNode(weldRing)
+
+                // Raised glossy translucent blue hemispherical air bubble dome (casts crisp shadow!)
+                let domeSphere = SCNSphere(radius: 0.058)
+                domeSphere.segmentCount = 24
                 let cellMat = primaryMat.copy() as? SCNMaterial ?? primaryMat
-                cellMat.transparency = 0.72
-                cellMat.clearCoat.contents = NSNumber(value: 0.9)
+                cellMat.transparency = min(cellMat.transparency, 0.64)
+                cellMat.writesToDepthBuffer = true
+                cellMat.clearCoat.contents = NSNumber(value: 0.95)
                 cellMat.clearCoat.intensity = 1.0
-                dome.geometry?.materials = [cellMat]
-                dome.simdScale = SIMD3<Float>(1.0, 0.72, 1.0)
-                dome.simdPosition = SIMD3<Float>(x, 0.04, z)
-                root.addChildNode(dome)
-                registerPopCellNode(dome)
+                domeSphere.materials = [cellMat]
+                let dome = SCNNode(geometry: domeSphere)
+                dome.name = "bubbleDome"
+                dome.castsShadow = true
+                dome.simdScale = SIMD3<Float>(1.0, 0.80, 1.0)
+                dome.simdPosition = SIMD3<Float>(0.0, 0.008, 0.0)
+                cellGroup.addChildNode(dome)
+
+                // Hidden crossed deflation crease revealed when bubble is popped
+                let creaseGroup = SCNNode()
+                creaseGroup.name = "popCrease"
+                creaseGroup.isHidden = true
+                for cAngle in [0.45 as Float, -0.68 as Float] {
+                    let fold = SCNNode(geometry: SCNBox(width: 0.088, height: 0.004, length: 0.009, chamferRadius: 0.001))
+                    fold.geometry?.materials = [creaseMat]
+                    fold.simdEulerAngles = SIMD3<Float>(0.0, cAngle, 0.0)
+                    fold.simdPosition = SIMD3<Float>(0.0, 0.004, 0.0)
+                    creaseGroup.addChildNode(fold)
+                }
+                cellGroup.addChildNode(creaseGroup)
+
+                root.addChildNode(cellGroup)
+                registerPopCellNode(cellGroup)
             }
 
         case .sandBrick:
-            heroMeshBoundsSize = SIMD3<Float>(1.86, 0.88, 1.16)
-            let brick = SCNNode(geometry: SCNBox(width: 1.84, height: 0.86, length: 1.14, chamferRadius: 0.036))
+            heroMeshBoundsSize = SIMD3<Float>(0.78, 0.37, 0.49)
+            let brick = SCNNode(geometry: SCNBox(width: 0.76, height: 0.36, length: 0.47, chamferRadius: 0.016))
             brick.geometry?.materials = [primaryMat]
-            brick.simdPosition = SIMD3<Float>(0.0, 0.43, 0.0)
+            brick.simdPosition = SIMD3<Float>(0.0, 0.18, 0.0)
             root.addChildNode(brick)
 
-            // Subtle stepped sand apron resting around base perimeter
-            let apron = SCNNode(geometry: SCNBox(width: 1.92, height: 0.045, length: 1.22, chamferRadius: 0.02))
+            let apron = SCNNode(geometry: SCNBox(width: 0.80, height: 0.020, length: 0.51, chamferRadius: 0.009))
             apron.geometry?.materials = [innerMat]
-            apron.simdPosition = SIMD3<Float>(0.0, 0.022, 0.0)
+            apron.simdPosition = SIMD3<Float>(0.0, 0.010, 0.0)
             root.addChildNode(apron)
 
         case .strawberry:
-            heroMeshBoundsSize = SIMD3<Float>(1.18, 1.16, 1.18)
-            // Tapered frosted ruby strawberry body (blended lower cone + upper shoulder sphere)
-            let bodyUpper = SCNNode(geometry: SCNSphere(radius: 0.56))
-            (bodyUpper.geometry as? SCNSphere)?.segmentCount = 38
-            bodyUpper.geometry?.materials = [primaryMat]
+            heroMeshBoundsSize = SIMD3<Float>(0.64, 0.54, 0.64)
+            let bodyUpperGeo = SCNSphere(radius: 0.25)
+            bodyUpperGeo.segmentCount = 36
+            bodyUpperGeo.materials = [primaryMat]
+            let bodyUpper = SCNNode(geometry: bodyUpperGeo)
             bodyUpper.simdScale = SIMD3<Float>(1.0, 0.88, 1.0)
-            bodyUpper.simdPosition = SIMD3<Float>(0.0, 0.52, 0.0)
+            bodyUpper.simdPosition = SIMD3<Float>(0.0, 0.23, 0.0)
             root.addChildNode(bodyUpper)
 
-            let bodyTip = SCNNode(geometry: SCNCone(topRadius: 0.06, bottomRadius: 0.52, height: 0.78))
-            (bodyTip.geometry as? SCNCone)?.radialSegmentCount = 36
-            bodyTip.geometry?.materials = [primaryMat]
-            bodyTip.simdPosition = SIMD3<Float>(0.0, 0.72, 0.0)
+            let bodyTipGeo = SCNCone(topRadius: 0.028, bottomRadius: 0.235, height: 0.35)
+            bodyTipGeo.radialSegmentCount = 34
+            bodyTipGeo.materials = [primaryMat]
+            let bodyTip = SCNNode(geometry: bodyTipGeo)
+            bodyTip.simdPosition = SIMD3<Float>(0.0, 0.32, 0.0)
             root.addChildNode(bodyTip)
 
-            // Recessed golden micro-seeds (achenes)
-            let seedMat = makeSolidPBRMaterial(hex: 0xDFC47C, roughness: 0.45, metalness: 0.04)
+            let seedMat = makeSolidPBRMaterial(hex: 0xCFAF66, roughness: 0.45, metalness: 0.04)
             for idx in 0..<24 {
                 let row = Float(idx / 8)
                 let angle = (Float(idx % 8) / 8.0) * Float.pi * 2.0 + row * 0.35
-                let y = 0.28 + row * 0.24
-                let rad = 0.54 - row * 0.13
-                let seed = SCNNode(geometry: SCNSphere(radius: 0.022))
+                let y = 0.125 + row * 0.105
+                let rad = 0.242 - row * 0.058
+                let seed = SCNNode(geometry: SCNSphere(radius: 0.010))
                 seed.geometry?.materials = [seedMat]
                 seed.simdPosition = SIMD3<Float>(cos(angle) * rad, y, sin(angle) * rad)
                 root.addChildNode(seed)
             }
 
-            // Fresh green 6-leaf calyx crown at the base shoulder
-            let calyxMat = makeSolidPBRMaterial(hex: 0x3D7A42, roughness: 0.62, metalness: 0.02)
+            let calyxMat = makeSolidPBRMaterial(hex: 0x346A39, roughness: 0.62, metalness: 0.02)
             for i in 0..<6 {
                 let angle = (Float(i) / 6.0) * Float.pi * 2.0
-                let leaf = SCNNode(geometry: SCNPyramid(width: 0.22, height: 0.40, length: 0.05))
+                let leaf = SCNNode(geometry: SCNPyramid(width: 0.10, height: 0.18, length: 0.024))
                 leaf.geometry?.materials = [calyxMat]
                 leaf.simdEulerAngles = SIMD3<Float>(1.32, angle, 0.0)
-                leaf.simdPosition = SIMD3<Float>(cos(angle) * 0.30, 0.14, sin(angle) * 0.30)
+                leaf.simdPosition = SIMD3<Float>(cos(angle) * 0.135, 0.064, sin(angle) * 0.135)
                 root.addChildNode(leaf)
             }
 
         case .berryCluster:
-            heroMeshBoundsSize = SIMD3<Float>(1.66, 0.62, 1.66)
-            let calyxMat = makeSolidPBRMaterial(hex: 0x242A48, roughness: 0.72, metalness: 0.02)
+            heroMeshBoundsSize = SIMD3<Float>(0.74, 0.28, 0.74)
+            let calyxMat = makeSolidPBRMaterial(hex: 0x202642, roughness: 0.72, metalness: 0.02)
             let count = max(1, min(16, specimen.popCellCount))
             let cols = 4
-            let spacing: Float = 0.38
+            let spacing: Float = 0.172
             for idx in 0..<count {
                 let row = idx / cols
                 let col = idx % cols
-                let jitterX = localRng.range(-0.035, 0.035)
-                let jitterZ = localRng.range(-0.035, 0.035)
+                let jitterX = localRng.range(-0.015, 0.015)
+                let jitterZ = localRng.range(-0.015, 0.015)
                 let x = (Float(col) - 1.5) * spacing + jitterX
                 let z = (Float(row) - 1.5) * spacing + jitterZ
                 let isCenter = (row == 1 || row == 2) && (col == 1 || col == 2)
-                let y: Float = isCenter ? 0.26 : 0.20
+                let y: Float = isCenter ? 0.118 : 0.090
 
                 let berryGroup = SCNNode()
                 berryGroup.simdPosition = SIMD3<Float>(x, y, z)
 
-                let sphere = SCNNode(geometry: SCNSphere(radius: 0.185))
-                (sphere.geometry as? SCNSphere)?.segmentCount = 24
-                sphere.geometry?.materials = [primaryMat]
+                let sphereGeo = SCNSphere(radius: 0.084)
+                sphereGeo.segmentCount = 24
+                sphereGeo.materials = [primaryMat]
+                let sphere = SCNNode(geometry: sphereGeo)
                 sphere.simdScale = SIMD3<Float>(1.04, 0.88, 1.04)
                 berryGroup.addChildNode(sphere)
 
-                let crown = SCNNode(geometry: SCNTorus(ringRadius: 0.048, pipeRadius: 0.014))
+                let crown = SCNNode(geometry: SCNTorus(ringRadius: 0.022, pipeRadius: 0.006))
                 crown.geometry?.materials = [calyxMat]
-                crown.simdPosition = SIMD3<Float>(0.0, 0.155, 0.0)
+                crown.simdPosition = SIMD3<Float>(0.0, 0.070, 0.0)
                 berryGroup.addChildNode(crown)
 
                 root.addChildNode(berryGroup)
@@ -1978,109 +2182,110 @@ public final class NieNieSceneController: NSObject {
             }
 
         case .passionfruit:
-            heroMeshBoundsSize = SIMD3<Float>(1.38, 0.66, 1.38)
-            // Deep plum-burgundy outer shell bowl
-            let shell = SCNNode(geometry: SCNSphere(radius: 0.68))
-            (shell.geometry as? SCNSphere)?.segmentCount = 38
-            shell.geometry?.materials = [primaryMat]
+            heroMeshBoundsSize = SIMD3<Float>(0.66, 0.32, 0.66)
+            let shellGeo = SCNSphere(radius: 0.32)
+            shellGeo.segmentCount = 36
+            shellGeo.materials = [primaryMat]
+            let shell = SCNNode(geometry: shellGeo)
             shell.simdScale = SIMD3<Float>(1.0, 0.56, 1.0)
-            shell.simdPosition = SIMD3<Float>(0.0, 0.34, 0.0)
+            shell.simdPosition = SIMD3<Float>(0.0, 0.16, 0.0)
             root.addChildNode(shell)
 
-            // Pale botanical pith ring
-            let pithMat = makeSolidPBRMaterial(hex: 0xEADCC8, roughness: 0.72, metalness: 0.0)
-            let pith = SCNNode(geometry: SCNTorus(ringRadius: 0.60, pipeRadius: 0.055))
+            let pithMat = makeSolidPBRMaterial(hex: 0xDFD0B8, roughness: 0.72, metalness: 0.0)
+            let pith = SCNNode(geometry: SCNTorus(ringRadius: 0.28, pipeRadius: 0.026))
             pith.geometry?.materials = [pithMat]
-            pith.simdPosition = SIMD3<Float>(0.0, 0.54, 0.0)
+            pith.simdPosition = SIMD3<Float>(0.0, 0.252, 0.0)
             root.addChildNode(pith)
 
-            // Frozen golden sorbet pool
             let sorbetMat = makeGlassMaterial(tintHex: specimen.innerHex, transparency: 0.88, roughness: 0.14)
-            let sorbet = SCNNode(geometry: SCNCylinder(radius: 0.57, height: 0.12))
+            let sorbet = SCNNode(geometry: SCNCylinder(radius: 0.268, height: 0.056))
             sorbet.geometry?.materials = [sorbetMat]
-            sorbet.simdPosition = SIMD3<Float>(0.0, 0.52, 0.0)
+            sorbet.simdPosition = SIMD3<Float>(0.0, 0.244, 0.0)
             root.addChildNode(sorbet)
 
-            // 14 glossy crunchy dark passionfruit seeds suspended in sorbet
             let seedMat = makeSolidPBRMaterial(hex: 0x261B16, roughness: 0.20, metalness: 0.05)
             for _ in 0..<14 {
                 let a = localRng.range(0, Float.pi * 2.0)
-                let r = localRng.range(0.06, 0.44)
-                let seed = SCNNode(geometry: SCNSphere(radius: 0.042))
+                let r = localRng.range(0.03, 0.21)
+                let seed = SCNNode(geometry: SCNSphere(radius: 0.020))
                 seed.geometry?.materials = [seedMat]
                 seed.simdScale = SIMD3<Float>(1.3, 0.55, 0.85)
-                seed.simdPosition = SIMD3<Float>(cos(a) * r, 0.582, sin(a) * r)
+                seed.simdPosition = SIMD3<Float>(cos(a) * r, 0.273, sin(a) * r)
                 seed.simdEulerAngles = SIMD3<Float>(0.0, localRng.range(0, 3.14), 0.0)
                 root.addChildNode(seed)
             }
 
         case .iciclePrism:
-            heroMeshBoundsSize = SIMD3<Float>(1.95, 0.92, 0.86)
-            // Dramatic angled hexagonal glacial crystal spire + 2 companion prisms
-            let mainPrism = SCNNode(geometry: SCNCylinder(radius: 0.24, height: 1.72))
-            (mainPrism.geometry as? SCNCylinder)?.radialSegmentCount = 6
-            mainPrism.geometry?.materials = [primaryMat]
+            heroMeshBoundsSize = SIMD3<Float>(0.84, 0.40, 0.38)
+            let mainPrismGeo = SCNCylinder(radius: 0.105, height: 0.74)
+            mainPrismGeo.radialSegmentCount = 6
+            mainPrismGeo.materials = [primaryMat]
+            let mainPrism = SCNNode(geometry: mainPrismGeo)
+            mainPrism.renderingOrder = 2
             mainPrism.simdEulerAngles = SIMD3<Float>(0.0, 0.12, Float.pi * 0.5 - 0.18)
-            mainPrism.simdPosition = SIMD3<Float>(-0.06, 0.40, 0.0)
+            mainPrism.simdPosition = SIMD3<Float>(-0.03, 0.18, 0.0)
             root.addChildNode(mainPrism)
 
-            let spireTip = SCNNode(geometry: SCNCone(topRadius: 0.015, bottomRadius: 0.24, height: 0.52))
-            (spireTip.geometry as? SCNCone)?.radialSegmentCount = 6
-            spireTip.geometry?.materials = [primaryMat]
+            let spireTipGeo = SCNCone(topRadius: 0.008, bottomRadius: 0.105, height: 0.23)
+            spireTipGeo.radialSegmentCount = 6
+            spireTipGeo.materials = [primaryMat]
+            let spireTip = SCNNode(geometry: spireTipGeo)
+            spireTip.renderingOrder = 2
             spireTip.simdEulerAngles = SIMD3<Float>(0.0, 0.12, -Float.pi * 0.5 - 0.18)
-            spireTip.simdPosition = SIMD3<Float>(1.04, 0.60, -0.02)
+            spireTip.simdPosition = SIMD3<Float>(0.45, 0.265, -0.01)
             root.addChildNode(spireTip)
 
-            let sidePrism = SCNNode(geometry: SCNCylinder(radius: 0.14, height: 0.96))
-            (sidePrism.geometry as? SCNCylinder)?.radialSegmentCount = 6
-            sidePrism.geometry?.materials = [primaryMat]
+            let sidePrismGeo = SCNCylinder(radius: 0.062, height: 0.42)
+            sidePrismGeo.radialSegmentCount = 6
+            sidePrismGeo.materials = [primaryMat]
+            let sidePrism = SCNNode(geometry: sidePrismGeo)
+            sidePrism.renderingOrder = 2
             sidePrism.simdEulerAngles = SIMD3<Float>(0.18, -0.28, Float.pi * 0.5 - 0.28)
-            sidePrism.simdPosition = SIMD3<Float>(-0.24, 0.24, 0.26)
+            sidePrism.simdPosition = SIMD3<Float>(-0.11, 0.11, 0.115)
             root.addChildNode(sidePrism)
 
         case .honeyJelly:
-            heroMeshBoundsSize = SIMD3<Float>(1.14, 1.18, 1.14)
+            heroMeshBoundsSize = SIMD3<Float>(0.62, 0.52, 0.62)
             let jellyMat = primaryMat
-            jellyMat.transparency = 0.78
+            jellyMat.transparency = 0.74
+            jellyMat.writesToDepthBuffer = false
             jellyMat.clearCoat.contents = NSNumber(value: 1.0)
             jellyMat.clearCoat.intensity = 1.0
 
-            // Suspended golden honey air beads rendered BEFORE translucent outer amber column
-            let bubbleMat = makeSolidPBRMaterial(hex: specimen.particleHex, roughness: 0.10, metalness: 0.0)
-            bubbleMat.transparency = 0.84
-            for _ in 0..<12 {
+            let bubbleMat = makeGlassMaterial(tintHex: specimen.particleHex, transparency: 0.80, roughness: 0.08)
+            for _ in 0..<14 {
                 let a = localRng.range(0, Float.pi * 2.0)
-                let r = localRng.range(0.05, 0.36)
-                let b = SCNNode(geometry: SCNSphere(radius: CGFloat(localRng.range(0.022, 0.052))))
+                let r = localRng.range(0.02, 0.17)
+                let b = SCNNode(geometry: SCNSphere(radius: CGFloat(localRng.range(0.010, 0.024))))
                 b.geometry?.materials = [bubbleMat]
                 b.renderingOrder = 0
-                b.simdPosition = SIMD3<Float>(cos(a) * r, localRng.range(0.18, 0.92), sin(a) * r)
+                b.simdPosition = SIMD3<Float>(cos(a) * r, localRng.range(0.08, 0.42), sin(a) * r)
                 root.addChildNode(b)
             }
 
-            let col = SCNNode(geometry: SCNCylinder(radius: 0.54, height: 1.02))
-            (col.geometry as? SCNCylinder)?.radialSegmentCount = 36
-            col.geometry?.materials = [jellyMat]
+            let colGeo = SCNCylinder(radius: 0.26, height: 0.45)
+            colGeo.radialSegmentCount = 34
+            colGeo.materials = [jellyMat]
+            let col = SCNNode(geometry: colGeo)
             col.renderingOrder = 3
-            col.simdPosition = SIMD3<Float>(0.0, 0.51, 0.0)
+            col.simdPosition = SIMD3<Float>(0.0, 0.225, 0.0)
             root.addChildNode(col)
 
-            let meniscus = SCNNode(geometry: SCNSphere(radius: 0.54))
+            let meniscus = SCNNode(geometry: SCNSphere(radius: 0.26))
             meniscus.geometry?.materials = [jellyMat]
             meniscus.renderingOrder = 3
             meniscus.simdScale = SIMD3<Float>(1.0, 0.26, 1.0)
-            meniscus.simdPosition = SIMD3<Float>(0.0, 1.00, 0.0)
+            meniscus.simdPosition = SIMD3<Float>(0.0, 0.445, 0.0)
             root.addChildNode(meniscus)
 
         case .kohakutouJewel:
-            heroMeshBoundsSize = SIMD3<Float>(1.72, 0.94, 1.38)
-            // 5 hand-cut Japanese crystal candy gem prisms
+            heroMeshBoundsSize = SIMD3<Float>(0.76, 0.42, 0.62)
             let gemSpecs: [(pos: SIMD3<Float>, size: SIMD3<Float>, rot: SIMD3<Float>, sides: Int)] = [
-                (SIMD3<Float>(0.0, 0.44, 0.0), SIMD3<Float>(0.42, 0.88, 0.42), SIMD3<Float>(0.10, 0.25, -0.14), 6),
-                (SIMD3<Float>(-0.52, 0.34, 0.16), SIMD3<Float>(0.34, 0.68, 0.34), SIMD3<Float>(-0.18, 0.72, 0.28), 5),
-                (SIMD3<Float>(0.54, 0.32, -0.12), SIMD3<Float>(0.32, 0.66, 0.32), SIMD3<Float>(0.22, -0.45, -0.32), 6),
-                (SIMD3<Float>(-0.14, 0.26, -0.44), SIMD3<Float>(0.28, 0.54, 0.28), SIMD3<Float>(-0.30, 0.12, 0.10), 5),
-                (SIMD3<Float>(0.24, 0.22, 0.42), SIMD3<Float>(0.26, 0.46, 0.26), SIMD3<Float>(0.26, 0.90, 0.18), 6)
+                (SIMD3<Float>(0.0, 0.20, 0.0), SIMD3<Float>(0.185, 0.39, 0.185), SIMD3<Float>(0.10, 0.25, -0.14), 6),
+                (SIMD3<Float>(-0.23, 0.15, 0.07), SIMD3<Float>(0.15, 0.30, 0.15), SIMD3<Float>(-0.18, 0.72, 0.28), 5),
+                (SIMD3<Float>(0.24, 0.145, -0.05), SIMD3<Float>(0.14, 0.29, 0.14), SIMD3<Float>(0.22, -0.45, -0.32), 6),
+                (SIMD3<Float>(-0.06, 0.115, -0.19), SIMD3<Float>(0.125, 0.24, 0.125), SIMD3<Float>(-0.30, 0.12, 0.10), 5),
+                (SIMD3<Float>(0.11, 0.10, 0.185), SIMD3<Float>(0.115, 0.21, 0.115), SIMD3<Float>(0.26, 0.90, 0.18), 6)
             ]
             for g in gemSpecs {
                 let cyl = SCNCylinder(radius: CGFloat(g.size.x), height: CGFloat(g.size.y))
@@ -2093,49 +2298,47 @@ public final class NieNieSceneController: NSObject {
             }
 
         case .macaron:
-            heroMeshBoundsSize = SIMD3<Float>(1.42, 0.78, 1.42)
-            // Lower meringue shell + lacy foot collar ("pied")
-            let bottomShell = SCNNode(geometry: SCNSphere(radius: 0.68))
+            heroMeshBoundsSize = SIMD3<Float>(0.68, 0.38, 0.68)
+            let bottomShell = SCNNode(geometry: SCNSphere(radius: 0.32))
             bottomShell.geometry?.materials = [primaryMat]
             bottomShell.simdScale = SIMD3<Float>(1.0, 0.34, 1.0)
-            bottomShell.simdPosition = SIMD3<Float>(0.0, 0.18, 0.0)
+            bottomShell.simdPosition = SIMD3<Float>(0.0, 0.086, 0.0)
             root.addChildNode(bottomShell)
 
-            let bottomFoot = SCNNode(geometry: SCNTorus(ringRadius: 0.63, pipeRadius: 0.055))
+            let bottomFoot = SCNNode(geometry: SCNTorus(ringRadius: 0.298, pipeRadius: 0.026))
             bottomFoot.geometry?.materials = [primaryMat]
-            bottomFoot.simdPosition = SIMD3<Float>(0.0, 0.26, 0.0)
+            bottomFoot.simdPosition = SIMD3<Float>(0.0, 0.124, 0.0)
             root.addChildNode(bottomFoot)
 
-            // Lush salted-caramel buttercream filling
-            let filling = SCNNode(geometry: SCNCylinder(radius: 0.64, height: 0.19))
+            let filling = SCNNode(geometry: SCNCylinder(radius: 0.302, height: 0.090))
             filling.geometry?.materials = [innerMat]
-            filling.simdPosition = SIMD3<Float>(0.0, 0.38, 0.0)
+            filling.simdPosition = SIMD3<Float>(0.0, 0.18, 0.0)
             root.addChildNode(filling)
 
-            // Upper lacy foot collar + smooth glossy meringue dome
-            let topFoot = SCNNode(geometry: SCNTorus(ringRadius: 0.63, pipeRadius: 0.055))
+            let topFoot = SCNNode(geometry: SCNTorus(ringRadius: 0.298, pipeRadius: 0.026))
             topFoot.geometry?.materials = [primaryMat]
-            topFoot.simdPosition = SIMD3<Float>(0.0, 0.49, 0.0)
+            topFoot.simdPosition = SIMD3<Float>(0.0, 0.232, 0.0)
             root.addChildNode(topFoot)
 
-            let topShell = SCNNode(geometry: SCNSphere(radius: 0.68))
-            (topShell.geometry as? SCNSphere)?.segmentCount = 42
-            topShell.geometry?.materials = [primaryMat]
+            let topShellGeo = SCNSphere(radius: 0.32)
+            topShellGeo.segmentCount = 40
+            topShellGeo.materials = [primaryMat]
+            let topShell = SCNNode(geometry: topShellGeo)
             topShell.simdScale = SIMD3<Float>(1.0, 0.38, 1.0)
-            topShell.simdPosition = SIMD3<Float>(0.0, 0.54, 0.0)
+            topShell.simdPosition = SIMD3<Float>(0.0, 0.256, 0.0)
             root.addChildNode(topShell)
 
         case .croissant:
-            heroMeshBoundsSize = SIMD3<Float>(2.04, 0.68, 1.18)
-            // 7 progressively overlapping laminated butter pastry crescent segments
-            let radii: [Float] = [0.16, 0.24, 0.32, 0.37, 0.32, 0.24, 0.16]
+            heroMeshBoundsSize = SIMD3<Float>(0.84, 0.28, 0.48)
+            let radii: [Float] = [0.068, 0.100, 0.132, 0.152, 0.132, 0.100, 0.068]
             for (idx, r) in radii.enumerated() {
-                let t = (Float(idx) / 6.0) * 2.0 - 1.0  // -1...1
-                let x = t * 0.86
-                let z = (t * t) * 0.38 - 0.14
-                let seg = SCNNode(geometry: SCNSphere(radius: CGFloat(r)))
-                (seg.geometry as? SCNSphere)?.segmentCount = 28
-                seg.geometry?.materials = [primaryMat]
+                let t = (Float(idx) / 6.0) * 2.0 - 1.0
+                let x = t * 0.355
+                let z = (t * t) * 0.155 - 0.06
+                let segGeo = SCNSphere(radius: CGFloat(r))
+                segGeo.segmentCount = 26
+                segGeo.materials = [primaryMat]
+                let seg = SCNNode(geometry: segGeo)
                 seg.simdScale = SIMD3<Float>(0.92, 0.86, 1.18)
                 seg.simdPosition = SIMD3<Float>(x, r * 0.84, z)
                 seg.simdEulerAngles = SIMD3<Float>(0.0, -t * 0.65, 0.0)
@@ -2143,118 +2346,113 @@ public final class NieNieSceneController: NSObject {
             }
 
         case .cacaoBar:
-            heroMeshBoundsSize = SIMD3<Float>(1.94, 0.36, 1.20)
-            // Solid dark chocolate base tablet
-            let slab = SCNNode(geometry: SCNBox(width: 1.92, height: 0.20, length: 1.18, chamferRadius: 0.025))
+            heroMeshBoundsSize = SIMD3<Float>(0.82, 0.16, 0.52)
+            let slab = SCNNode(geometry: SCNBox(width: 0.80, height: 0.088, length: 0.50, chamferRadius: 0.011))
             slab.geometry?.materials = [primaryMat]
-            slab.simdPosition = SIMD3<Float>(0.0, 0.10, 0.0)
+            slab.simdPosition = SIMD3<Float>(0.0, 0.044, 0.0)
             root.addChildNode(slab)
 
-            // 3x2 embossed beveled snap squares
             for row in 0..<2 {
                 for col in 0..<3 {
-                    let x = (Float(col) - 1.0) * 0.60
-                    let z = (Float(row) - 0.5) * 0.54
-                    let square = SCNNode(geometry: SCNBox(width: 0.52, height: 0.14, length: 0.46, chamferRadius: 0.032))
+                    let x = (Float(col) - 1.0) * 0.25
+                    let z = (Float(row) - 0.5) * 0.225
+                    let square = SCNNode(geometry: SCNBox(width: 0.218, height: 0.060, length: 0.192, chamferRadius: 0.014))
                     square.geometry?.materials = [primaryMat]
-                    square.simdPosition = SIMD3<Float>(x, 0.24, z)
+                    square.simdPosition = SIMD3<Float>(x, 0.105, z)
                     root.addChildNode(square)
                 }
             }
 
         case .mangoSlices:
-            heroMeshBoundsSize = SIMD3<Float>(1.88, 0.54, 1.36)
-            // Fan of 5 crisp porous freeze-dried golden mango wedges
+            heroMeshBoundsSize = SIMD3<Float>(0.80, 0.24, 0.58)
             for i in 0..<5 {
                 let t = Float(i) - 2.0
-                let wedge = SCNNode(geometry: SCNBox(width: 0.92, height: 0.11, length: 0.46, chamferRadius: 0.045))
+                let wedge = SCNNode(geometry: SCNBox(width: 0.39, height: 0.048, length: 0.195, chamferRadius: 0.020))
                 wedge.geometry?.materials = [primaryMat]
-                wedge.simdPosition = SIMD3<Float>(t * 0.26, 0.14 + abs(t) * 0.03, t * 0.10)
+                wedge.simdPosition = SIMD3<Float>(t * 0.11, 0.064 + abs(t) * 0.014, t * 0.042)
                 wedge.simdEulerAngles = SIMD3<Float>(0.10, t * 0.24, -0.18 + t * 0.06)
                 root.addChildNode(wedge)
             }
 
         case .chalkBlock:
-            heroMeshBoundsSize = SIMD3<Float>(1.28, 1.18, 1.28)
-            let chalk = SCNNode(geometry: SCNBox(width: 1.24, height: 1.16, length: 1.24, chamferRadius: 0.032))
+            heroMeshBoundsSize = SIMD3<Float>(0.62, 0.54, 0.62)
+            let chalk = SCNNode(geometry: SCNBox(width: 0.58, height: 0.52, length: 0.58, chamferRadius: 0.016))
             chalk.geometry?.materials = [primaryMat]
-            chalk.simdPosition = SIMD3<Float>(0.0, 0.58, 0.0)
+            chalk.simdPosition = SIMD3<Float>(0.0, 0.26, 0.0)
             root.addChildNode(chalk)
 
-            // Subtle matte chalk dust ring around base
-            let dustMat = makeSolidPBRMaterial(hex: specimen.particleHex, roughness: 0.98, metalness: 0.0)
-            dustMat.transparency = 0.55
-            let halo = SCNNode(geometry: SCNCylinder(radius: 0.84, height: 0.014))
+            let dustMat = makeSolidPBRMaterial(hex: 0xC8C2B8, roughness: 0.98, metalness: 0.0)
+            dustMat.transparency = 0.45
+            let halo = SCNNode(geometry: SCNCylinder(radius: 0.38, height: 0.008))
             halo.geometry?.materials = [dustMat]
-            halo.simdPosition = SIMD3<Float>(0.0, 0.008, 0.0)
+            halo.simdPosition = SIMD3<Float>(0.0, 0.004, 0.0)
             root.addChildNode(halo)
 
         case .porcelainBowl:
-            heroMeshBoundsSize = SIMD3<Float>(1.64, 0.78, 1.64)
-            // Authentic open hollow thin-walled eggshell porcelain teabowl (layered flared frustum rings)
-            let footRing = SCNNode(geometry: SCNTube(innerRadius: 0.34, outerRadius: 0.42, height: 0.08))
-            (footRing.geometry as? SCNTube)?.radialSegmentCount = 40
-            footRing.geometry?.materials = [makeSolidPBRMaterial(hex: 0xD4CEC2, roughness: 0.82, metalness: 0.0)]
-            footRing.simdPosition = SIMD3<Float>(0.0, 0.04, 0.0)
+            heroMeshBoundsSize = SIMD3<Float>(0.74, 0.36, 0.74)
+            let footGeo = SCNTube(innerRadius: 0.155, outerRadius: 0.190, height: 0.036)
+            footGeo.radialSegmentCount = 38
+            footGeo.materials = [makeSolidPBRMaterial(hex: 0xC4BDB1, roughness: 0.82, metalness: 0.0)]
+            let footRing = SCNNode(geometry: footGeo)
+            footRing.simdPosition = SIMD3<Float>(0.0, 0.018, 0.0)
             root.addChildNode(footRing)
 
-            let floorDisc = SCNNode(geometry: SCNCylinder(radius: 0.40, height: 0.045))
+            let floorDisc = SCNNode(geometry: SCNCylinder(radius: 0.182, height: 0.020))
             floorDisc.geometry?.materials = [primaryMat]
-            floorDisc.simdPosition = SIMD3<Float>(0.0, 0.09, 0.0)
+            floorDisc.simdPosition = SIMD3<Float>(0.0, 0.040, 0.0)
             root.addChildNode(floorDisc)
 
-            // 7 thin stepped flared hollow wall tiers forming a continuous silky open ceramic bowl
             let tiers: [(rIn: CGFloat, rOut: CGFloat, y: Float, h: CGFloat)] = [
-                (0.40, 0.445, 0.14, 0.11),
-                (0.47, 0.515, 0.23, 0.11),
-                (0.55, 0.592, 0.33, 0.11),
-                (0.62, 0.660, 0.43, 0.11),
-                (0.68, 0.718, 0.53, 0.11),
-                (0.73, 0.766, 0.63, 0.11),
-                (0.76, 0.794, 0.72, 0.09)
+                (0.182, 0.202, 0.064, 0.050),
+                (0.214, 0.234, 0.105, 0.050),
+                (0.250, 0.269, 0.150, 0.050),
+                (0.282, 0.300, 0.195, 0.050),
+                (0.309, 0.326, 0.240, 0.050),
+                (0.332, 0.348, 0.285, 0.050),
+                (0.345, 0.361, 0.326, 0.042)
             ]
             for tier in tiers {
-                let wall = SCNNode(geometry: SCNTube(innerRadius: tier.rIn, outerRadius: tier.rOut, height: tier.h))
-                (wall.geometry as? SCNTube)?.radialSegmentCount = 44
-                wall.geometry?.materials = [primaryMat]
+                let wallGeo = SCNTube(innerRadius: tier.rIn, outerRadius: tier.rOut, height: tier.h)
+                wallGeo.radialSegmentCount = 42
+                wallGeo.materials = [primaryMat]
+                let wall = SCNNode(geometry: wallGeo)
                 wall.simdPosition = SIMD3<Float>(0.0, tier.y, 0.0)
                 root.addChildNode(wall)
             }
 
-            // Delicate translucent celadon-tinted glazed rim lip
-            let rim = SCNNode(geometry: SCNTorus(ringRadius: 0.777, pipeRadius: 0.020))
+            let rim = SCNNode(geometry: SCNTorus(ringRadius: 0.353, pipeRadius: 0.009))
             rim.geometry?.materials = [innerMat]
-            rim.simdPosition = SIMD3<Float>(0.0, 0.768, 0.0)
+            rim.simdPosition = SIMD3<Float>(0.0, 0.348, 0.0)
             root.addChildNode(rim)
 
         case .quartzGeode:
-            heroMeshBoundsSize = SIMD3<Float>(1.68, 1.06, 1.48)
-            // Rough dark volcanic basalt outer geode rind cradle
+            heroMeshBoundsSize = SIMD3<Float>(0.76, 0.46, 0.66)
             let rockMat = makeSolidPBRMaterial(hex: specimen.primaryHex, roughness: 0.88, metalness: 0.04)
-            let rind = SCNNode(geometry: SCNSphere(radius: 0.82))
-            (rind.geometry as? SCNSphere)?.segmentCount = 24
-            rind.geometry?.materials = [rockMat]
+            let rindGeo = SCNSphere(radius: 0.365)
+            rindGeo.segmentCount = 24
+            rindGeo.materials = [rockMat]
+            let rind = SCNNode(geometry: rindGeo)
             rind.simdScale = SIMD3<Float>(1.04, 0.54, 0.92)
-            rind.simdPosition = SIMD3<Float>(0.0, 0.38, 0.0)
+            rind.simdPosition = SIMD3<Float>(0.0, 0.17, 0.0)
             root.addChildNode(rind)
 
-            // 13 glistening rose-quartz crystal spires bristling out of the open geode heart
-            let quartzMat = makeGlassMaterial(tintHex: specimen.innerHex, transparency: 0.84, roughness: 0.10)
+            let quartzMat = makeGlassMaterial(tintHex: specimen.innerHex, transparency: 0.82, roughness: 0.10)
             quartzMat.clearCoat.contents = NSNumber(value: 0.85)
             quartzMat.clearCoat.intensity = 1.0
 
             for i in 0..<13 {
                 let angle = (Float(i) / 13.0) * Float.pi * 2.0
-                let ringRad: Float = i == 0 ? 0.0 : localRng.range(0.14, 0.48)
-                let spireH = i == 0 ? Float(0.68) : localRng.range(0.32, 0.62)
-                let spireR = i == 0 ? Float(0.14) : localRng.range(0.07, 0.12)
+                let ringRad: Float = i == 0 ? 0.0 : localRng.range(0.06, 0.215)
+                let spireH: Float = i == 0 ? 0.30 : localRng.range(0.145, 0.275)
+                let spireR: Float = i == 0 ? 0.062 : localRng.range(0.032, 0.054)
 
-                let crystal = SCNNode(geometry: SCNCylinder(radius: CGFloat(spireR), height: CGFloat(spireH)))
-                (crystal.geometry as? SCNCylinder)?.radialSegmentCount = 6
-                crystal.geometry?.materials = [quartzMat]
+                let crystalGeo = SCNCylinder(radius: CGFloat(spireR), height: CGFloat(spireH))
+                crystalGeo.radialSegmentCount = 6
+                crystalGeo.materials = [quartzMat]
+                let crystal = SCNNode(geometry: crystalGeo)
                 crystal.simdPosition = SIMD3<Float>(
                     cos(angle) * ringRad,
-                    0.50 + spireH * 0.34,
+                    0.22 + spireH * 0.34,
                     sin(angle) * ringRad * 0.86
                 )
                 crystal.simdEulerAngles = SIMD3<Float>(
@@ -2266,107 +2464,129 @@ public final class NieNieSceneController: NSObject {
             }
 
         case .wetClayBrick:
-            heroMeshBoundsSize = SIMD3<Float>(1.80, 0.88, 1.10)
-            let clay = SCNNode(geometry: SCNBox(width: 1.78, height: 0.86, length: 1.08, chamferRadius: 0.07))
+            heroMeshBoundsSize = SIMD3<Float>(0.76, 0.38, 0.48)
+            let clay = SCNNode(geometry: SCNBox(width: 0.75, height: 0.37, length: 0.46, chamferRadius: 0.030))
             clay.geometry?.materials = [primaryMat]
-            clay.simdPosition = SIMD3<Float>(0.0, 0.43, 0.0)
+            clay.simdPosition = SIMD3<Float>(0.0, 0.185, 0.0)
             root.addChildNode(clay)
 
-            // Subtle sculptor's wire-cut top striations
             for i in -3...3 {
-                let rib = SCNNode(geometry: SCNCylinder(radius: 0.014, height: 1.02))
+                let rib = SCNNode(geometry: SCNCylinder(radius: 0.006, height: 0.43))
                 rib.geometry?.materials = [innerMat]
                 rib.simdEulerAngles = SIMD3<Float>(Float.pi * 0.5, 0.0, 0.0)
-                rib.simdPosition = SIMD3<Float>(Float(i) * 0.22, 0.862, 0.0)
+                rib.simdPosition = SIMD3<Float>(Float(i) * 0.095, 0.371, 0.0)
                 root.addChildNode(rib)
             }
 
         case .soapBar:
-            heroMeshBoundsSize = SIMD3<Float>(1.88, 0.68, 1.14)
-            let bar = SCNNode(geometry: SCNBox(width: 1.86, height: 0.66, length: 1.12, chamferRadius: 0.065))
-            bar.geometry?.materials = [primaryMat]
-            bar.simdPosition = SIMD3<Float>(0.0, 0.33, 0.0)
-            root.addChildNode(bar)
+            // Rich deep Provence purple marbled block (0.72 x 0.28 x 0.48) with distinct sculpted concave
+            // carving channels along the top!
+            heroMeshBoundsSize = SIMD3<Float>(0.72, 0.28, 0.48)
 
-            // Embossed Provence atelier border panel on soap top
-            let topPad = SCNNode(geometry: SCNBox(width: 1.48, height: 0.036, length: 0.78, chamferRadius: 0.015))
-            topPad.geometry?.materials = [primaryMat]
-            topPad.simdPosition = SIMD3<Float>(0.0, 0.668, 0.0)
-            root.addChildNode(topPad)
+            // Main sculpted soap block base (height 0.235)
+            let barBase = SCNNode(geometry: SCNBox(width: 0.72, height: 0.235, length: 0.48, chamferRadius: 0.026))
+            barBase.geometry?.materials = [primaryMat]
+            barBase.simdPosition = SIMD3<Float>(0.0, 0.1175, 0.0)
+            root.addChildNode(barBase)
 
-            // Dynamic carving trough revealed smoothly as shavingsCurled rises
-            let groove = SCNNode(geometry: SCNBox(width: 1.56, height: 0.04, length: 0.34, chamferRadius: 0.015))
-            groove.geometry?.materials = [innerMat]
-            groove.simdPosition = SIMD3<Float>(0.0, 0.675, 0.0)
-            groove.opacity = 0.0
-            root.addChildNode(groove)
-            heroCarveGrooveNode = groove
+            // Outer raised Provence shoulders + center divider ridge sculpting 2 deep concave carving channels!
+            let outerShoulderZ: [Float] = [-0.182, 0.182]
+            for zPos in outerShoulderZ {
+                let shoulder = SCNNode(geometry: SCNBox(width: 0.69, height: 0.052, length: 0.096, chamferRadius: 0.016))
+                shoulder.geometry?.materials = [primaryMat]
+                shoulder.simdPosition = SIMD3<Float>(0.0, 0.248, zPos)
+                root.addChildNode(shoulder)
+            }
+
+            let centerRidge = SCNNode(geometry: SCNBox(width: 0.68, height: 0.044, length: 0.054, chamferRadius: 0.014))
+            centerRidge.geometry?.materials = [primaryMat]
+            centerRidge.simdPosition = SIMD3<Float>(0.0, 0.244, 0.0)
+            root.addChildNode(centerRidge)
+
+            // Twin glossy scooped concave carving channels revealed in contrasting inner Provence lilac
+            let troughMat = makeSolidPBRMaterial(
+                hex: blendHex(specimen.primaryHex, specimen.innerHex, t: 0.28),
+                roughness: 0.24,
+                metalness: 0.02
+            )
+            troughMat.clearCoat.contents = NSNumber(value: 0.45)
+            troughMat.clearCoat.intensity = 1.0
+
+            for zChannel in [-0.082 as Float, 0.082 as Float] {
+                let trough = SCNNode(geometry: SCNCylinder(radius: 0.044, height: 0.66))
+                (trough.geometry as? SCNCylinder)?.radialSegmentCount = 20
+                trough.geometry?.materials = [troughMat]
+                trough.simdEulerAngles = SIMD3<Float>(0.0, 0.0, Float.pi * 0.5)
+                trough.simdScale = SIMD3<Float>(0.42, 1.0, 1.18)
+                trough.simdPosition = SIMD3<Float>(0.0, 0.232, zChannel)
+                trough.opacity = 0.65
+                root.addChildNode(trough)
+                heroCarveGrooveNodes.append(trough)
+            }
 
         case .cucumber:
-            heroMeshBoundsSize = SIMD3<Float>(2.16, 0.58, 0.58)
-            let cyl = SCNNode(geometry: SCNCapsule(capRadius: 0.28, height: 2.16))
-            (cyl.geometry as? SCNCapsule)?.radialSegmentCount = 32
-            cyl.geometry?.materials = [primaryMat]
+            heroMeshBoundsSize = SIMD3<Float>(0.84, 0.25, 0.25)
+            let cylGeo = SCNCapsule(capRadius: 0.122, height: 0.84)
+            cylGeo.radialSegmentCount = 30
+            cylGeo.materials = [primaryMat]
+            let cyl = SCNNode(geometry: cylGeo)
             cyl.simdEulerAngles = SIMD3<Float>(0.0, 0.0, Float.pi * 0.5)
-            cyl.simdPosition = SIMD3<Float>(0.0, 0.28, 0.0)
+            cyl.simdPosition = SIMD3<Float>(0.0, 0.122, 0.0)
             root.addChildNode(cyl)
 
-            // 8 longitudinal botanical ridges + fresh pale cut end face
-            let ridgeMat = makeSolidPBRMaterial(hex: 0x2F6636, roughness: 0.42, metalness: 0.0)
+            let ridgeMat = makeSolidPBRMaterial(hex: 0x26562C, roughness: 0.42, metalness: 0.0)
             for i in 0..<8 {
                 let a = (Float(i) / 8.0) * Float.pi * 2.0
-                let ridge = SCNNode(geometry: SCNCylinder(radius: 0.022, height: 1.72))
+                let ridge = SCNNode(geometry: SCNCylinder(radius: 0.009, height: 0.66))
                 ridge.geometry?.materials = [ridgeMat]
                 ridge.simdEulerAngles = SIMD3<Float>(0.0, 0.0, Float.pi * 0.5)
-                ridge.simdPosition = SIMD3<Float>(0.0, 0.28 + cos(a) * 0.275, sin(a) * 0.275)
+                ridge.simdPosition = SIMD3<Float>(0.0, 0.122 + cos(a) * 0.118, sin(a) * 0.118)
                 root.addChildNode(ridge)
             }
 
-            let endCut = SCNNode(geometry: SCNCylinder(radius: 0.24, height: 0.02))
+            let endCut = SCNNode(geometry: SCNCylinder(radius: 0.105, height: 0.010))
             endCut.geometry?.materials = [innerMat]
             endCut.simdEulerAngles = SIMD3<Float>(0.0, 0.0, Float.pi * 0.5)
-            endCut.simdPosition = SIMD3<Float>(1.06, 0.28, 0.0)
+            endCut.simdPosition = SIMD3<Float>(0.41, 0.122, 0.0)
             root.addChildNode(endCut)
 
         case .apple:
-            heroMeshBoundsSize = SIMD3<Float>(1.32, 1.24, 1.32)
-            // Classic orchard Honeycrisp silhouette using twin subtly sculpted lobes
+            heroMeshBoundsSize = SIMD3<Float>(0.64, 0.56, 0.64)
             for side in [-1.0 as Float, 1.0 as Float] {
-                let cheek = SCNNode(geometry: SCNSphere(radius: 0.58))
-                (cheek.geometry as? SCNSphere)?.segmentCount = 36
-                cheek.geometry?.materials = [primaryMat]
+                let cheekGeo = SCNSphere(radius: 0.265)
+                cheekGeo.segmentCount = 36
+                cheekGeo.materials = [primaryMat]
+                let cheek = SCNNode(geometry: cheekGeo)
                 cheek.simdScale = SIMD3<Float>(0.96, 1.02, 1.04)
-                cheek.simdPosition = SIMD3<Float>(side * 0.11, 0.58, 0.0)
+                cheek.simdPosition = SIMD3<Float>(side * 0.052, 0.265, 0.0)
                 root.addChildNode(cheek)
             }
 
-            // Woody stem + crisp orchard leaf
-            let stemMat = makeSolidPBRMaterial(hex: 0x523926, roughness: 0.80, metalness: 0.0)
-            let stem = SCNNode(geometry: SCNCylinder(radius: 0.032, height: 0.34))
+            let stemMat = makeSolidPBRMaterial(hex: 0x4E3522, roughness: 0.80, metalness: 0.0)
+            let stem = SCNNode(geometry: SCNCylinder(radius: 0.015, height: 0.16))
             stem.geometry?.materials = [stemMat]
-            stem.simdPosition = SIMD3<Float>(0.02, 1.18, 0.0)
+            stem.simdPosition = SIMD3<Float>(0.01, 0.535, 0.0)
             stem.simdEulerAngles = SIMD3<Float>(0.0, 0.0, -0.18)
             root.addChildNode(stem)
 
-            let leafMat = makeSolidPBRMaterial(hex: 0x4E8547, roughness: 0.56, metalness: 0.0)
-            let leaf = SCNNode(geometry: SCNSphere(radius: 0.18))
+            let leafMat = makeSolidPBRMaterial(hex: 0x3D7238, roughness: 0.56, metalness: 0.0)
+            let leaf = SCNNode(geometry: SCNSphere(radius: 0.084))
             leaf.geometry?.materials = [leafMat]
             leaf.simdScale = SIMD3<Float>(1.45, 0.18, 0.68)
-            leaf.simdPosition = SIMD3<Float>(0.24, 1.24, 0.06)
+            leaf.simdPosition = SIMD3<Float>(0.11, 0.565, 0.03)
             leaf.simdEulerAngles = SIMD3<Float>(0.22, 0.30, 0.24)
             root.addChildNode(leaf)
 
         case .lotusPod:
-            heroMeshBoundsSize = SIMD3<Float>(1.56, 0.86, 1.56)
-            // Sun-dried woody inverted-cone lotus receptacle tilted gently toward camera
-            let podBody = SCNNode(geometry: SCNCone(topRadius: 0.78, bottomRadius: 0.26, height: 0.72))
-            (podBody.geometry as? SCNCone)?.radialSegmentCount = 28
-            podBody.geometry?.materials = [primaryMat]
-            podBody.simdPosition = SIMD3<Float>(0.0, 0.36, 0.0)
+            heroMeshBoundsSize = SIMD3<Float>(0.70, 0.38, 0.70)
+            let podGeo = SCNCone(topRadius: 0.345, bottomRadius: 0.115, height: 0.32)
+            podGeo.radialSegmentCount = 28
+            podGeo.materials = [primaryMat]
+            let podBody = SCNNode(geometry: podGeo)
+            podBody.simdPosition = SIMD3<Float>(0.0, 0.16, 0.0)
             root.addChildNode(podBody)
 
-            // 12 recessed dark sockets + 12 individually poppable plump lotus seeds
-            let socketMat = makeSolidPBRMaterial(hex: 0x362418, roughness: 0.92, metalness: 0.0)
+            let socketMat = makeSolidPBRMaterial(hex: 0x322014, roughness: 0.92, metalness: 0.0)
             let seedMat = makeSolidPBRMaterial(hex: specimen.innerHex, roughness: 0.42, metalness: 0.02)
             let count = max(1, min(12, specimen.popCellCount))
             for idx in 0..<count {
@@ -2374,118 +2594,154 @@ public final class NieNieSceneController: NSObject {
                 let z: Float
                 if idx < 3 {
                     let a = (Float(idx) / 3.0) * Float.pi * 2.0
-                    x = cos(a) * 0.22
-                    z = sin(a) * 0.22
+                    x = cos(a) * 0.098
+                    z = sin(a) * 0.098
                 } else {
                     let a = (Float(idx - 3) / 9.0) * Float.pi * 2.0 + 0.18
-                    x = cos(a) * 0.53
-                    z = sin(a) * 0.53
+                    x = cos(a) * 0.235
+                    z = sin(a) * 0.235
                 }
 
-                let socket = SCNNode(geometry: SCNCylinder(radius: 0.115, height: 0.04))
+                let socket = SCNNode(geometry: SCNCylinder(radius: 0.052, height: 0.018))
                 socket.geometry?.materials = [socketMat]
-                socket.simdPosition = SIMD3<Float>(x, 0.715, z)
+                socket.simdPosition = SIMD3<Float>(x, 0.318, z)
                 root.addChildNode(socket)
 
-                let seed = SCNNode(geometry: SCNSphere(radius: 0.095))
+                let seed = SCNNode(geometry: SCNSphere(radius: 0.043))
                 seed.geometry?.materials = [seedMat]
                 seed.simdScale = SIMD3<Float>(0.96, 1.24, 0.96)
-                seed.simdPosition = SIMD3<Float>(x, 0.755, z)
+                seed.simdPosition = SIMD3<Float>(x, 0.336, z)
                 root.addChildNode(seed)
                 registerPopCellNode(seed)
             }
 
         case .macadamiaNut:
-            heroMeshBoundsSize = SIMD3<Float>(1.14, 1.08, 1.14)
-            // Dense roasted mahogany macadamia shell sphere
-            let nut = SCNNode(geometry: SCNSphere(radius: 0.54))
-            (nut.geometry as? SCNSphere)?.segmentCount = 40
-            nut.geometry?.materials = [primaryMat]
-            nut.simdPosition = SIMD3<Float>(0.0, 0.54, 0.0)
+            heroMeshBoundsSize = SIMD3<Float>(0.62, 0.54, 0.62)
+            let nutGeo = SCNSphere(radius: 0.27)
+            nutGeo.segmentCount = 38
+            nutGeo.materials = [primaryMat]
+            let nut = SCNNode(geometry: nutGeo)
+            nut.simdPosition = SIMD3<Float>(0.0, 0.27, 0.0)
             root.addChildNode(nut)
 
-            // Iconic crisp equatorial laser-cut seam revealing creamy kernel line
-            let seam = SCNNode(geometry: SCNTorus(ringRadius: 0.535, pipeRadius: 0.022))
+            let seam = SCNNode(geometry: SCNTorus(ringRadius: 0.268, pipeRadius: 0.011))
             seam.geometry?.materials = [innerMat]
-            seam.simdPosition = SIMD3<Float>(0.0, 0.54, 0.0)
+            seam.simdPosition = SIMD3<Float>(0.0, 0.27, 0.0)
             seam.simdEulerAngles = SIMD3<Float>(0.24, 0.0, 0.14)
             root.addChildNode(seam)
 
         case .waxSeal:
-            heroMeshBoundsSize = SIMD3<Float>(1.52, 0.32, 1.52)
-            // Molten pooled burgundy sealing wax medallion
-            let pool = SCNNode(geometry: SCNCylinder(radius: 0.70, height: 0.18))
-            (pool.geometry as? SCNCylinder)?.radialSegmentCount = 36
-            pool.geometry?.materials = [primaryMat]
-            pool.simdPosition = SIMD3<Float>(0.0, 0.09, 0.0)
+            heroMeshBoundsSize = SIMD3<Float>(0.70, 0.16, 0.70)
+            let poolGeo = SCNCylinder(radius: 0.32, height: 0.084)
+            poolGeo.radialSegmentCount = 36
+            poolGeo.materials = [primaryMat]
+            let pool = SCNNode(geometry: poolGeo)
+            pool.simdPosition = SIMD3<Float>(0.0, 0.042, 0.0)
             root.addChildNode(pool)
 
-            // Organic raised molten wax rim lip
-            let rim = SCNNode(geometry: SCNTorus(ringRadius: 0.64, pipeRadius: 0.095))
+            let rim = SCNNode(geometry: SCNTorus(ringRadius: 0.292, pipeRadius: 0.044))
             rim.geometry?.materials = [primaryMat]
             rim.simdScale = SIMD3<Float>(1.04, 0.72, 0.97)
-            rim.simdPosition = SIMD3<Float>(0.0, 0.19, 0.0)
+            rim.simdPosition = SIMD3<Float>(0.0, 0.088, 0.0)
             root.addChildNode(rim)
 
-            // Crisp embossed geometric atelier seal emblem inside recessed well
-            let emblemRing = SCNNode(geometry: SCNTorus(ringRadius: 0.36, pipeRadius: 0.022))
+            let emblemRing = SCNNode(geometry: SCNTorus(ringRadius: 0.165, pipeRadius: 0.010))
             emblemRing.geometry?.materials = [innerMat]
-            emblemRing.simdPosition = SIMD3<Float>(0.0, 0.188, 0.0)
+            emblemRing.simdPosition = SIMD3<Float>(0.0, 0.086, 0.0)
             root.addChildNode(emblemRing)
 
-            let emblemDiamond = SCNNode(geometry: SCNBox(width: 0.34, height: 0.036, length: 0.34, chamferRadius: 0.008))
+            let emblemDiamond = SCNNode(geometry: SCNBox(width: 0.155, height: 0.016, length: 0.155, chamferRadius: 0.004))
             emblemDiamond.geometry?.materials = [innerMat]
             emblemDiamond.simdEulerAngles = SIMD3<Float>(0.0, Float.pi * 0.25, 0.0)
-            emblemDiamond.simdPosition = SIMD3<Float>(0.0, 0.195, 0.0)
+            emblemDiamond.simdPosition = SIMD3<Float>(0.0, 0.090, 0.0)
             root.addChildNode(emblemDiamond)
 
         case .floamSlime:
-            heroMeshBoundsSize = SIMD3<Float>(1.66, 0.74, 1.66)
-            // Glossy translucent pearl-blue slime cushion
+            heroMeshBoundsSize = SIMD3<Float>(0.74, 0.34, 0.74)
             let slimeMat = primaryMat
-            slimeMat.transparency = 0.80
+            slimeMat.transparency = min(slimeMat.transparency, 0.74)
             slimeMat.clearCoat.contents = NSNumber(value: 1.0)
             slimeMat.clearCoat.intensity = 1.0
 
-            let mound = SCNNode(geometry: SCNSphere(radius: 0.82))
-            (mound.geometry as? SCNSphere)?.segmentCount = 38
-            mound.geometry?.materials = [slimeMat]
+            let moundGeo = SCNSphere(radius: 0.365)
+            moundGeo.segmentCount = 36
+            moundGeo.materials = [slimeMat]
+            let mound = SCNNode(geometry: moundGeo)
             mound.simdScale = SIMD3<Float>(1.0, 0.48, 1.0)
-            mound.simdPosition = SIMD3<Float>(0.0, 0.34, 0.0)
+            mound.simdPosition = SIMD3<Float>(0.0, 0.155, 0.0)
             root.addChildNode(mound)
 
-            // 20 individual indexed glossy pearlescent micro-beads embedded over the dome
-            let beadMat = makeSolidPBRMaterial(hex: specimen.particleHex, roughness: 0.16, metalness: 0.08)
+            let beadMat = makeSolidPBRMaterial(hex: specimen.particleHex, roughness: 0.18, metalness: 0.08)
             let count = max(1, min(20, specimen.popCellCount))
             for idx in 0..<count {
                 let goldenAngle: Float = 2.399_963
                 let frac = (Float(idx) + 0.5) / Float(count)
-                let rad = sqrt(frac) * 0.66
+                let rad = sqrt(frac) * 0.295
                 let theta = Float(idx) * goldenAngle
-                let domeH = sqrt(max(0.05, 1.0 - (rad / 0.82) * (rad / 0.82))) * 0.38
+                let domeH = sqrt(max(0.05, 1.0 - (rad / 0.365) * (rad / 0.365))) * 0.172
 
-                let bead = SCNNode(geometry: SCNSphere(radius: 0.085))
+                let bead = SCNNode(geometry: SCNSphere(radius: 0.038))
                 bead.geometry?.materials = [beadMat]
-                bead.simdPosition = SIMD3<Float>(cos(theta) * rad, 0.34 + domeH, sin(theta) * rad)
+                bead.simdPosition = SIMD3<Float>(cos(theta) * rad, 0.155 + domeH, sin(theta) * rad)
                 root.addChildNode(bead)
                 registerPopCellNode(bead)
             }
 
         case .floralFoam:
-            heroMeshBoundsSize = SIMD3<Float>(1.84, 0.94, 1.14)
+            heroMeshBoundsSize = SIMD3<Float>(0.78, 0.36, 0.48)
             // Crisp architectural matte emerald Oasis dry floral foam brick
-            let foam = SCNNode(geometry: SCNBox(width: 1.82, height: 0.92, length: 1.12, chamferRadius: 0.015))
+            let foam = SCNNode(geometry: SCNBox(width: 0.78, height: 0.36, length: 0.48, chamferRadius: 0.008))
             foam.geometry?.materials = [primaryMat]
-            foam.simdPosition = SIMD3<Float>(0.0, 0.46, 0.0)
+            foam.simdPosition = SIMD3<Float>(0.0, 0.18, 0.0)
             root.addChildNode(foam)
 
             // Subtle debossed Oasis floral grid score grooves on top
-            let grooveMat = makeSolidPBRMaterial(hex: 0x355C40, roughness: 0.96, metalness: 0.0)
+            let grooveMat = makeSolidPBRMaterial(hex: 0x264730, roughness: 0.96, metalness: 0.0)
             for i in -2...2 {
-                let line = SCNNode(geometry: SCNBox(width: 0.012, height: 0.012, length: 1.06, chamferRadius: 0.0))
+                let line = SCNNode(geometry: SCNBox(width: 0.0055, height: 0.006, length: 0.45, chamferRadius: 0.0))
                 line.geometry?.materials = [grooveMat]
-                line.simdPosition = SIMD3<Float>(Float(i) * 0.34, 0.922, 0.0)
+                line.simdPosition = SIMD3<Float>(Float(i) * 0.145, 0.361, 0.0)
                 root.addChildNode(line)
+            }
+        }
+    }
+
+    private func enforceOpticalOverrides(on material: SCNMaterial, for specimen: ASMRSpecimen) {
+        switch specimen.geometryKind {
+        case .crystalCube, .iciclePrism:
+            // Guarantee genuinely translucent glacier crystal ice revealing internal bubbles & cleavage planes!
+            material.transparency = min(material.transparency, 0.36)
+            material.transparencyMode = .aOne
+            material.blendMode = .alpha
+            material.writesToDepthBuffer = false
+            material.fresnelExponent = 3.2
+            material.clearCoat.contents = NSNumber(value: 0.95)
+            material.clearCoat.intensity = 1.0
+        case .bubbleSheet:
+            material.transparency = min(material.transparency, 0.64)
+            material.transparencyMode = .aOne
+            material.blendMode = .alpha
+            material.writesToDepthBuffer = true
+            material.clearCoat.contents = NSNumber(value: 0.95)
+            material.clearCoat.intensity = 1.0
+        default:
+            break
+        }
+    }
+
+    private func updateCrystalStressPlanes(snapshot: NieNieSceneStateSnapshot, effectiveCrack: Double) {
+        guard crystalStressPlanes.isEmpty == false else { return }
+        let crackCountFrac = Double(min(6, max(0, snapshot.crackCount))) / 6.0
+        let crackLevel = max(effectiveCrack, crackCountFrac)
+        let planeOpacity = CGFloat(0.22 + crackLevel * 0.56)
+        let planeEmission = CGFloat(crackLevel * 0.14)
+
+        for (idx, plane) in crystalStressPlanes.enumerated() {
+            plane.isHidden = snapshot.isDestroyed
+            if idx < crystalStressMaterials.count {
+                let mat = crystalStressMaterials[idx]
+                mat.transparency = planeOpacity
+                mat.emission.intensity = planeEmission
             }
         }
     }
@@ -2515,7 +2771,7 @@ public final class NieNieSceneController: NSObject {
 
     private func makeMapleLeafShape() -> SCNShape {
         let path = UIBezierPath()
-        // Crisp 5-lobed Japanese maple palm silhouette centered around origin
+        let scale: CGFloat = 0.44
         let pts: [CGPoint] = [
             CGPoint(x: 0.0, y: -0.58),
             CGPoint(x: -0.24, y: -0.36),
@@ -2531,14 +2787,14 @@ public final class NieNieSceneController: NSObject {
             CGPoint(x: 0.24, y: -0.36)
         ]
         if let first = pts.first {
-            path.move(to: first)
+            path.move(to: CGPoint(x: first.x * scale, y: first.y * scale))
             for p in pts.dropFirst() {
-                path.addLine(to: p)
+                path.addLine(to: CGPoint(x: p.x * scale, y: p.y * scale))
             }
             path.close()
         }
-        let shape = SCNShape(path: path, extrusionDepth: 0.052)
-        shape.chamferRadius = 0.016
+        let shape = SCNShape(path: path, extrusionDepth: 0.024)
+        shape.chamferRadius = 0.007
         return shape
     }
 
@@ -2566,20 +2822,26 @@ public final class NieNieSceneController: NSObject {
             if isPopped {
                 switch specimen.geometryKind {
                 case .bubbleSheet:
-                    node.simdScale = SIMD3<Float>(restScale.x * 1.09, restScale.y * 0.18, restScale.z * 1.09)
-                    node.simdPosition = SIMD3<Float>(restPos.x, restPos.y - 0.018, restPos.z)
-                    node.opacity = 0.44
+                    if let dome = node.childNode(withName: "bubbleDome", recursively: false) {
+                        dome.simdScale = SIMD3<Float>(1.04, 0.14, 1.04)
+                        dome.simdPosition = SIMD3<Float>(0.0, 0.002, 0.0)
+                        dome.opacity = 0.28
+                        dome.castsShadow = false
+                    }
+                    if let crease = node.childNode(withName: "popCrease", recursively: false) {
+                        crease.isHidden = false
+                    }
                 case .honeycombHex:
                     node.simdScale = SIMD3<Float>(restScale.x * 0.98, restScale.y * 0.46, restScale.z * 0.98)
-                    node.simdPosition = SIMD3<Float>(restPos.x, restPos.y - 0.02, restPos.z)
+                    node.simdPosition = SIMD3<Float>(restPos.x, restPos.y - 0.010, restPos.z)
                 case .berryCluster:
-                    node.simdScale = SIMD3<Float>(restScale.x * 1.18, restScale.y * 0.32, restScale.z * 1.18)
+                    node.simdScale = SIMD3<Float>(restScale.x * 1.16, restScale.y * 0.34, restScale.z * 1.16)
                     node.simdPosition = SIMD3<Float>(restPos.x, restPos.y * 0.48, restPos.z)
                 case .lotusPod:
                     node.isHidden = true
                 case .floamSlime:
                     node.simdScale = SIMD3<Float>(restScale.x * 1.14, restScale.y * 0.28, restScale.z * 1.14)
-                    node.simdPosition = SIMD3<Float>(restPos.x, restPos.y - 0.032, restPos.z)
+                    node.simdPosition = SIMD3<Float>(restPos.x, restPos.y - 0.014, restPos.z)
                 default:
                     node.simdScale = SIMD3<Float>(restScale.x * 1.06, restScale.y * 0.35, restScale.z * 1.06)
                 }
@@ -2593,6 +2855,17 @@ public final class NieNieSceneController: NSObject {
                 node.opacity = 1.0
                 node.simdPosition = restPos
                 node.simdScale = restScale
+                if specimen.geometryKind == .bubbleSheet {
+                    if let dome = node.childNode(withName: "bubbleDome", recursively: false) {
+                        dome.simdScale = SIMD3<Float>(1.0, 0.80, 1.0)
+                        dome.simdPosition = SIMD3<Float>(0.0, 0.008, 0.0)
+                        dome.opacity = 1.0
+                        dome.castsShadow = true
+                    }
+                    if let crease = node.childNode(withName: "popCrease", recursively: false) {
+                        crease.isHidden = true
+                    }
+                }
             }
 
             lastPoppedMask[idx] = isPopped
@@ -2611,40 +2884,43 @@ public final class NieNieSceneController: NSObject {
         let stress = Float(finiteClamped(snapshot.stressFraction, 0.0, 1.0))
         let hardness = Float(snapshot.specimen.hardness)
         let targetSlices = max(4, snapshot.specimen.defaultSliceCount)
-        let sliceProgress = min(0.84, Float(max(0, snapshot.slicesCompleted)) / Float(targetSlices) * 0.84)
+        let sliceProgress = min(0.76, Float(max(0, snapshot.slicesCompleted)) / Float(targetSlices) * 0.76)
         let targetCurls = max(6, snapshot.specimen.targetCarvingCurls)
-        let carveProgress = min(0.24, Float(max(0, snapshot.shavingsCurled)) / Float(targetCurls) * 0.24)
+        let carveProgress = min(0.20, Float(max(0, snapshot.shavingsCurled)) / Float(targetCurls) * 0.20)
 
         // Elastic compression & radial Poisson bulge under finger pressure
-        let verticalCompression = stress * (0.16 - hardness * 0.075)
-        let horizontalBulge = stress * (0.07 - hardness * 0.028)
+        let verticalCompression = stress * (0.14 - hardness * 0.065)
+        let horizontalBulge = stress * (0.06 - hardness * 0.025)
 
-        let scaleX = max(0.18, (1.0 - sliceProgress) * (1.0 + horizontalBulge))
-        let scaleY = max(0.68, (1.0 - verticalCompression) * (1.0 - carveProgress))
+        let scaleX = max(0.24, (1.0 - sliceProgress) * (1.0 + horizontalBulge))
+        let scaleY = max(0.70, (1.0 - verticalCompression) * (1.0 - carveProgress))
         let scaleZ = 1.0 + horizontalBulge
 
         // High-frequency tension tremor right before fracture when actively squeezing/rolling
         var jitterX: Float = 0.0
         var jitterZ: Float = 0.0
         if snapshot.isInteracting && stress > 0.20 {
-            let amp = (stress - 0.20) * 0.022
+            let amp = (stress - 0.20) * 0.011
             jitterX = sin(simClock * 68.0) * amp
             jitterZ = cos(simClock * 79.0) * amp
         }
 
         // Shift remaining loaf gently left as right-hand slices fall away
-        let sliceShiftX = -sliceProgress * (heroMeshBoundsSize.x * 0.38)
+        let sliceShiftX = -sliceProgress * (heroMeshBoundsSize.x * 0.34)
         specimenScaleNode.simdScale = SIMD3<Float>(scaleX, scaleY, scaleZ)
         specimenScaleNode.simdPosition = SIMD3<Float>(sliceShiftX + jitterX, spawnDropOffset, jitterZ)
 
-        // Reveal satin carved groove on soap/wax/clay bars as shavingsCurled progresses
-        if let groove = heroCarveGrooveNode {
-            let grooveAlpha = min(0.92, Float(max(0, snapshot.shavingsCurled)) / Float(targetCurls) * 1.15)
-            groove.opacity = CGFloat(grooveAlpha)
+        // Deepen satin carved channels on soap bars progressively as shavingsCurled rises
+        if heroCarveGrooveNodes.isEmpty == false {
+            let progress = min(1.0, Float(max(0, snapshot.shavingsCurled)) / Float(targetCurls))
+            let grooveAlpha = CGFloat(0.58 + progress * 0.40)
+            for groove in heroCarveGrooveNodes {
+                groove.opacity = grooveAlpha
+            }
         }
     }
 
-    // MARK: - Spawning Real 3D Slices, Curled Shavings, Shards & Particles
+    // MARK: - Spawning Real 3D Slices, Curled Shavings, Faceted Polyhedral Shards & Crisp Particles
 
     private func maxDebrisBudget() -> Int {
         let tier = currentSnapshot?.qualityTier ?? .balanced60
@@ -2684,36 +2960,36 @@ public final class NieNieSceneController: NSObject {
 
         switch specimen.geometryKind {
         case .cucumber, .frostedGrape, .strawberry, .apple, .honeyJelly, .hawthornSkewer:
-            let radius: CGFloat = specimen.geometryKind == .cucumber ? 0.27 : 0.42
-            let disc = SCNCylinder(radius: radius, height: 0.11)
-            disc.radialSegmentCount = 26
+            let radius: CGFloat = specimen.geometryKind == .cucumber ? 0.12 : 0.16
+            let disc = SCNCylinder(radius: radius, height: 0.048)
+            disc.radialSegmentCount = 24
             disc.materials = [primaryMat, cutFaceMat, cutFaceMat]
             sliceNode = SCNNode(geometry: disc)
-            halfH = 0.058
+            halfH = 0.025
         case .honeycombHex:
-            let hex = SCNCylinder(radius: 0.38, height: 0.16)
+            let hex = SCNCylinder(radius: 0.155, height: 0.068)
             hex.radialSegmentCount = 6
             hex.materials = [primaryMat, cutFaceMat, cutFaceMat]
             sliceNode = SCNNode(geometry: hex)
-            halfH = 0.082
+            halfH = 0.036
         default:
-            let h = min(0.76, max(0.28, heroMeshBoundsSize.y * 0.80))
-            let d = min(1.06, max(0.56, heroMeshBoundsSize.z * 0.88))
-            let slab = SCNBox(width: 0.14, height: CGFloat(h), length: CGFloat(d), chamferRadius: 0.018)
+            let h = min(0.32, max(0.12, heroMeshBoundsSize.y * 0.80))
+            let d = min(0.46, max(0.24, heroMeshBoundsSize.z * 0.88))
+            let slab = SCNBox(width: 0.062, height: CGFloat(h), length: CGFloat(d), chamferRadius: 0.008)
             slab.materials = [cutFaceMat, primaryMat, cutFaceMat, primaryMat, primaryMat, primaryMat]
             sliceNode = SCNNode(geometry: slab)
-            halfH = 0.074
+            halfH = 0.034
         }
 
-        let fanX = 0.56 + Float(sliceIndex) * 0.145
-        let fanZ = Float((sliceIndex % 3) - 1) * 0.12 + prng.range(-0.04, 0.04)
+        let fanX = 0.24 + Float(sliceIndex) * 0.068
+        let fanZ = Float((sliceIndex % 3) - 1) * 0.065 + prng.range(-0.02, 0.02)
 
         if preSettled {
-            let pos = SIMD3<Float>(min(1.62, fanX), halfH, fanZ)
+            let pos = SIMD3<Float>(min(0.62, fanX), halfH, fanZ)
             let rot = SIMD3<Float>(
-                prng.range(-0.08, 0.08),
-                prng.range(-0.22, 0.26),
-                specimen.geometryKind == .cucumber ? 0.0 : Float.pi * 0.5 - 0.14
+                prng.range(-0.06, 0.06),
+                prng.range(-0.20, 0.24),
+                specimen.geometryKind == .cucumber || specimen.geometryKind == .honeycombHex ? 0.0 : Float.pi * 0.5 - 0.16
             )
             sliceNode.simdPosition = pos
             sliceNode.simdEulerAngles = rot
@@ -2734,7 +3010,7 @@ public final class NieNieSceneController: NSObject {
                 )
             )
         } else {
-            let startPos = SIMD3<Float>(0.36 + Float(sliceIndex % 3) * 0.06, max(0.32, heroMeshBoundsSize.y * 0.45), prng.range(-0.06, 0.06))
+            let startPos = SIMD3<Float>(0.16 + Float(sliceIndex % 3) * 0.03, max(0.14, heroMeshBoundsSize.y * 0.45), prng.range(-0.03, 0.03))
             let startRot = SIMD3<Float>(0.0, prng.range(-0.12, 0.12), -0.18)
             sliceNode.simdPosition = startPos
             sliceNode.simdEulerAngles = startRot
@@ -2743,12 +3019,12 @@ public final class NieNieSceneController: NSObject {
                 DebrisPiece(
                     node: sliceNode,
                     position: startPos,
-                    velocity: SIMD3<Float>(prng.range(0.95, 1.55), prng.range(0.55, 1.15), prng.range(-0.45, 0.45)),
+                    velocity: SIMD3<Float>(prng.range(0.45, 0.78), prng.range(0.28, 0.58), prng.range(-0.22, 0.22)),
                     eulerAngles: startRot,
-                    angularVelocity: SIMD3<Float>(prng.range(-1.4, 1.4), prng.range(-1.6, 1.6), prng.range(-4.2, -2.2)),
+                    angularVelocity: SIMD3<Float>(prng.range(-1.4, 1.4), prng.range(-1.6, 1.6), prng.range(-4.0, -2.0)),
                     halfHeight: halfH,
                     restitution: 0.18,
-                    friction: 0.70,
+                    friction: 0.72,
                     age: 0.0,
                     maxLifetime: 24.0,
                     isSettled: false
@@ -2764,30 +3040,31 @@ public final class NieNieSceneController: NSObject {
     ) {
         trimDebrisPoolIfNeeded(incoming: 1)
 
-        // Delicate spiral curled shaving ribbon built from curved nested arc plates
-        let curlNode = SCNNode()
-        let curlMat = makeSolidPBRMaterial(hex: specimen.innerHex, roughness: 0.28, metalness: 0.02)
-        curlMat.transparency = 0.88
-        curlMat.isDoubleSided = true
+        // Smooth continuous translucent curled ribbon shaving (never boxy white tiles!)
+        let curlMat = makeCarvingRibbonMaterial(for: specimen)
+        let ribbonGeo = Self.makeCurledRibbonGeometry(
+            width: 0.072,
+            maxRadius: 0.056,
+            turns: 1.55
+        )
+        ribbonGeo.materials = [curlMat]
+        let curlNode = SCNNode(geometry: ribbonGeo)
 
-        let segCount = 6
-        for s in 0..<segCount {
-            let frac = Float(s) / Float(segCount - 1)
-            let theta = frac * Float.pi * 1.65
-            let spiralR: Float = 0.115 - frac * 0.048
-            let seg = SCNNode(geometry: SCNBox(width: 0.075, height: 0.014, length: 0.20, chamferRadius: 0.004))
-            seg.geometry?.materials = [curlMat]
-            seg.simdPosition = SIMD3<Float>(cos(theta) * spiralR, sin(theta) * spiralR, 0.0)
-            seg.simdEulerAngles = SIMD3<Float>(0.0, 0.0, theta + Float.pi * 0.5)
-            curlNode.addChildNode(seg)
-        }
-
-        let halfH: Float = 0.095
+        let halfH: Float = 0.038
         if preSettled {
-            let angle = Float(curlIndex) * 0.92 + 0.3
-            let radius = 0.86 + Float(curlIndex % 3) * 0.18
-            let pos = SIMD3<Float>(cos(angle) * radius * 0.92 + 0.22, halfH, sin(angle) * radius * 0.66 + 0.18)
-            let rot = SIMD3<Float>(prng.range(-0.3, 0.3), prng.range(0, 6.28), prng.range(-0.35, 0.35))
+            // Cluster neatly in front & beside the soap bar in crisp gallery framing
+            let slots: [SIMD3<Float>] = [
+                SIMD3<Float>(0.24, halfH, 0.30),
+                SIMD3<Float>(-0.20, halfH, 0.32),
+                SIMD3<Float>(0.04, halfH, 0.34),
+                SIMD3<Float>(0.42, halfH, 0.16),
+                SIMD3<Float>(-0.40, halfH, 0.18),
+                SIMD3<Float>(0.36, halfH, -0.06),
+                SIMD3<Float>(0.14, halfH, 0.38)
+            ]
+            let baseSlot = slots[(curlIndex - 1) % slots.count]
+            let pos = baseSlot + SIMD3<Float>(prng.range(-0.025, 0.025), 0.0, prng.range(-0.02, 0.02))
+            let rot = SIMD3<Float>(prng.range(-0.22, 0.22), prng.range(0.0, Float.pi * 2.0), prng.range(-0.28, 0.28))
             curlNode.simdPosition = pos
             curlNode.simdEulerAngles = rot
             debrisRoot.addChildNode(curlNode)
@@ -2800,14 +3077,14 @@ public final class NieNieSceneController: NSObject {
                     angularVelocity: .zero,
                     halfHeight: halfH,
                     restitution: 0.12,
-                    friction: 0.78,
+                    friction: 0.80,
                     age: 0.0,
                     maxLifetime: 42.0,
                     isSettled: true
                 )
             )
         } else {
-            let startPos = SIMD3<Float>(smoothedFingerX * 0.55, heroMeshBoundsSize.y * 0.78, smoothedFingerY * 0.35)
+            let startPos = SIMD3<Float>(smoothedFingerX * 0.24, heroMeshBoundsSize.y * 0.92, smoothedFingerY * 0.16)
             let startRot = SIMD3<Float>(0.0, prng.range(0, 6.28), 0.25)
             curlNode.simdPosition = startPos
             curlNode.simdEulerAngles = startRot
@@ -2816,12 +3093,12 @@ public final class NieNieSceneController: NSObject {
                 DebrisPiece(
                     node: curlNode,
                     position: startPos,
-                    velocity: SIMD3<Float>(prng.range(-0.85, 1.35), prng.range(0.95, 1.65), prng.range(0.25, 0.95)),
+                    velocity: SIMD3<Float>(prng.range(-0.42, 0.65), prng.range(0.48, 0.82), prng.range(0.14, 0.48)),
                     eulerAngles: startRot,
-                    angularVelocity: SIMD3<Float>(prng.range(-4.5, 4.5), prng.range(-3.2, 3.2), prng.range(-5.0, 5.0)),
+                    angularVelocity: SIMD3<Float>(prng.range(-4.2, 4.2), prng.range(-3.0, 3.0), prng.range(-4.5, 4.5)),
                     halfHeight: halfH,
-                    restitution: 0.16,
-                    friction: 0.76,
+                    restitution: 0.14,
+                    friction: 0.78,
                     age: 0.0,
                     maxLifetime: 22.0,
                     isSettled: false
@@ -2836,13 +3113,17 @@ public final class NieNieSceneController: NSObject {
         let innerMat = heroInnerMaterial ?? makeSolidPBRMaterial(hex: specimen.innerHex, roughness: 0.32, metalness: 0.02)
 
         for i in 0..<count {
-            let angle = (Float(i) / Float(max(1, count))) * Float.pi * 2.0 + 0.45
-            let rad = prng.range(0.82, 1.36)
-            let sz = prng.range(0.065, 0.135)
-            let mat = (i % 2 == 0) ? primaryMat : innerMat
-            let shard = makeFacetedShardNode(size: sz, material: mat, style: ASMRMaterialPreset.surfaceStyle(for: specimen))
+            let angle = (Float(i) / Float(max(1, count))) * Float.pi * 2.0 + 0.42
+            let rad = prng.range(0.32, 0.56)
+            let sz = prng.range(0.028, 0.062)
+            let shard = makeFacetedShardNode(
+                seed: prng.nextUInt64(),
+                size: sz,
+                outerMaterial: primaryMat,
+                innerMaterial: innerMat
+            )
             let halfH = sz * 0.42
-            let pos = SIMD3<Float>(cos(angle) * rad, halfH, sin(angle) * rad * 0.82)
+            let pos = SIMD3<Float>(cos(angle) * rad, halfH, sin(angle) * rad * 0.78)
             let rot = SIMD3<Float>(prng.range(0, 3.14), prng.range(0, 6.28), prng.range(0, 3.14))
             shard.simdPosition = pos
             shard.simdEulerAngles = rot
@@ -2856,7 +3137,7 @@ public final class NieNieSceneController: NSObject {
                     angularVelocity: .zero,
                     halfHeight: halfH,
                     restitution: 0.25,
-                    friction: 0.75,
+                    friction: 0.76,
                     age: 0.0,
                     maxLifetime: 45.0,
                     isSettled: true
@@ -2868,32 +3149,38 @@ public final class NieNieSceneController: NSObject {
     private func spawnPopCellBurst(at origin: SIMD3<Float>, specimen: ASMRSpecimen) {
         let count = specimen.geometryKind == .lotusPod ? 1 : 3
         trimDebrisPoolIfNeeded(incoming: count)
-        let mat = heroInnerMaterial ?? makeSolidPBRMaterial(hex: specimen.innerHex, roughness: 0.32, metalness: 0.03)
+        let primaryMat = heroPrimaryMaterial ?? makeSolidPBRMaterial(hex: specimen.primaryHex, roughness: 0.32, metalness: 0.03)
+        let innerMat = heroInnerMaterial ?? makeSolidPBRMaterial(hex: specimen.innerHex, roughness: 0.32, metalness: 0.03)
 
         for _ in 0..<count {
-            let sz: Float = specimen.geometryKind == .lotusPod ? 0.16 : prng.range(0.05, 0.085)
+            let sz: Float = specimen.geometryKind == .lotusPod ? 0.072 : prng.range(0.022, 0.040)
             let node: SCNNode
             if specimen.geometryKind == .lotusPod {
-                let seed = SCNNode(geometry: SCNSphere(radius: 0.092))
-                seed.geometry?.materials = [mat]
+                let seed = SCNNode(geometry: SCNSphere(radius: 0.042))
+                seed.geometry?.materials = [innerMat]
                 seed.simdScale = SIMD3<Float>(0.96, 1.24, 0.96)
                 node = seed
             } else {
-                node = makeFacetedShardNode(size: sz, material: mat, style: ASMRMaterialPreset.surfaceStyle(for: specimen))
+                node = makeFacetedShardNode(
+                    seed: prng.nextUInt64(),
+                    size: sz,
+                    outerMaterial: primaryMat,
+                    innerMaterial: innerMat
+                )
             }
 
-            let halfH = sz * 0.48
-            node.simdPosition = origin + SIMD3<Float>(0.0, 0.06, 0.0)
+            let halfH = sz * 0.45
+            node.simdPosition = origin + SIMD3<Float>(0.0, 0.03, 0.0)
             debrisRoot.addChildNode(node)
             debrisPieces.append(
                 DebrisPiece(
                     node: node,
                     position: node.simdPosition,
-                    velocity: SIMD3<Float>(prng.range(-1.2, 1.2), prng.range(1.6, 2.8), prng.range(-1.2, 1.2)),
+                    velocity: SIMD3<Float>(prng.range(-0.55, 0.55), prng.range(0.75, 1.35), prng.range(-0.55, 0.55)),
                     eulerAngles: SIMD3<Float>(prng.range(0, 3), prng.range(0, 3), prng.range(0, 3)),
                     angularVelocity: SIMD3<Float>(prng.range(-8, 8), prng.range(-8, 8), prng.range(-8, 8)),
                     halfHeight: halfH,
-                    restitution: 0.34,
+                    restitution: 0.32,
                     friction: 0.72,
                     age: 0.0,
                     maxLifetime: 14.0,
@@ -2916,9 +3203,9 @@ public final class NieNieSceneController: NSObject {
         snapshot: NieNieSceneStateSnapshot
     ) {
         let origin = SIMD3<Float>(
-            Float(finiteClamped(snapshot.fingerX, -1.0, 1.0)) * 0.45,
-            heroMeshBoundsSize.y * 0.52,
-            Float(finiteClamped(snapshot.fingerY, -1.0, 1.0)) * 0.28
+            Float(finiteClamped(snapshot.fingerX, -1.0, 1.0)) * 0.22,
+            heroMeshBoundsSize.y * 0.54,
+            Float(finiteClamped(snapshot.fingerY, -1.0, 1.0)) * 0.14
         )
 
         let shardCount: Int
@@ -2934,7 +3221,7 @@ public final class NieNieSceneController: NSObject {
             toolStrikeImpulse = max(toolStrikeImpulse, 0.55)
         case .majorCrack:
             shardCount = 8
-            particleCount = 16
+            particleCount = 14
             toolStrikeImpulse = max(toolStrikeImpulse, 0.82)
         case .brassTap:
             shardCount = 5
@@ -2942,7 +3229,7 @@ public final class NieNieSceneController: NSObject {
             toolStrikeImpulse = 1.0
         case .rollerCrush:
             shardCount = 5
-            particleCount = 14
+            particleCount = 12
             toolStrikeImpulse = max(toolStrikeImpulse, 0.65)
         case .sliceComplete:
             shardCount = 3
@@ -2950,15 +3237,15 @@ public final class NieNieSceneController: NSObject {
             toolStrikeImpulse = 1.0
         case .carveCurl:
             shardCount = 2
-            particleCount = 9
+            particleCount = 8
             toolStrikeImpulse = 0.85
         case .cellPop:
             shardCount = 3
-            particleCount = 9
+            particleCount = 8
             toolStrikeImpulse = max(toolStrikeImpulse, 0.72)
         case .shatter:
-            shardCount = 18
-            particleCount = 28
+            shardCount = 22
+            particleCount = 24
             toolStrikeImpulse = 1.0
         }
 
@@ -2966,7 +3253,7 @@ public final class NieNieSceneController: NSObject {
             origin: origin,
             specimen: snapshot.specimen,
             count: shardCount,
-            speedScale: Float(0.75 + intensity * 0.95)
+            speedScale: Float(0.70 + intensity * 0.85)
         )
         emitParticulateBurst(
             at: origin,
@@ -2980,8 +3267,8 @@ public final class NieNieSceneController: NSObject {
         specimenScaleNode.isHidden = true
 
         let tier = currentSnapshot?.qualityTier ?? .balanced60
-        let baseCount = tier == .eco30 ? 16 : (tier == .balanced60 ? 24 : 32)
-        let origin = SIMD3<Float>(0.0, heroMeshBoundsSize.y * 0.42, 0.0)
+        let baseCount = tier == .eco30 ? 18 : (tier == .balanced60 ? 28 : 36)
+        let origin = SIMD3<Float>(0.0, heroMeshBoundsSize.y * 0.46, 0.0)
 
         if preSettled {
             spawnSettledMicroShards(specimen: specimen, count: baseCount)
@@ -2990,12 +3277,12 @@ public final class NieNieSceneController: NSObject {
                 origin: origin,
                 specimen: specimen,
                 count: baseCount,
-                speedScale: 1.45
+                speedScale: 1.25
             )
             emitParticulateBurst(
                 at: origin,
                 specimen: specimen,
-                count: tier == .eco30 ? 18 : 34,
+                count: tier == .eco30 ? 18 : 30,
                 intensity: 1.0
             )
         }
@@ -3013,30 +3300,36 @@ public final class NieNieSceneController: NSObject {
 
         let primaryMat = heroPrimaryMaterial ?? makeSolidPBRMaterial(hex: specimen.primaryHex, roughness: 0.36, metalness: 0.04)
         let innerMat = heroInnerMaterial ?? makeSolidPBRMaterial(hex: specimen.innerHex, roughness: 0.30, metalness: 0.02)
-        let style = ASMRMaterialPreset.surfaceStyle(for: specimen)
         let restitution: Float = {
             switch specimen.family {
-            case .frostIce, .mineralChalk: return 0.38
+            case .frostIce, .mineralChalk: return 0.36
             case .sugarGlass: return 0.30
             case .botanicalCrisp: return 0.22
             case .soapWax, .foamSlime: return 0.14
             }
         }()
 
-        for i in 0..<safeCount {
-            let size = prng.range(0.08, 0.22)
-            let mat = (i % 3 == 0) ? innerMat : primaryMat
-            let shard = makeFacetedShardNode(size: size, material: mat, style: style)
+        for idx in 0..<safeCount {
+            // Mix dramatic hero faceted chunks with fine crystalline splinters (zero rectangular mahjong tiles!)
+            let size: Float = idx < safeCount / 3
+                ? prng.range(0.064, 0.102)
+                : prng.range(0.028, 0.062)
+            let shard = makeFacetedShardNode(
+                seed: prng.nextUInt64(),
+                size: size,
+                outerMaterial: primaryMat,
+                innerMaterial: innerMat
+            )
             let halfH = size * 0.44
 
             let angle = prng.range(0.0, Float.pi * 2.0)
-            let radialSpeed = prng.range(0.65, 2.25) * speedScale
-            let upSpeed = prng.range(1.25, 3.15) * speedScale
+            let radialSpeed = prng.range(0.28, 0.96) * speedScale
+            let upSpeed = prng.range(0.62, 1.55) * speedScale
 
             let startPos = origin + SIMD3<Float>(
-                prng.range(-0.24, 0.24),
-                prng.range(-0.08, 0.18),
-                prng.range(-0.20, 0.20)
+                prng.range(-0.14, 0.14),
+                prng.range(-0.04, 0.09),
+                prng.range(-0.12, 0.12)
             )
             let startRot = SIMD3<Float>(prng.range(0, 6.28), prng.range(0, 6.28), prng.range(0, 6.28))
 
@@ -3066,40 +3359,206 @@ public final class NieNieSceneController: NSObject {
         }
     }
 
-    private func makeFacetedShardNode(
-        size: Float,
-        material: SCNMaterial,
-        style: SpecimenSurfaceStyle
-    ) -> SCNNode {
-        let geometry: SCNGeometry
-        let variant = Int(prng.nextUInt64() % 3)
+    // MARK: - Pure-Swift Faceted Polyhedral Shard & Curled Ribbon Geometry Builders
 
-        switch style {
-        case .crystalIce, .crystalMineral, .sugarGlaze:
-            if variant == 0 {
-                let pyr = SCNPyramid(
-                    width: CGFloat(size * 1.15),
-                    height: CGFloat(size * 1.35),
-                    length: CGFloat(size * 0.95)
+    /// Generates a sharp-edged irregular faceted polyhedral crystal/fruit/sugar/chalk shard
+    /// with crisp flat-shaded facet normals and 2 material elements:
+    /// - Element 0: exterior shell facets (`makeSpecimenMaterial`)
+    /// - Element 1: freshly cleaved inner flesh/crystal faces (`makeSpecimenInnerMaterial`)
+    private static func makeFacetedShardGeometry(seed: UInt64, size: Float) -> SCNGeometry {
+        var rng = ScenePRNG(seed: seed ^ 0x517C_C1B7_2722_0A95)
+        let s = max(0.008, size)
+
+        // Asymmetric anisotropic stretch so every shard has a natural jagged wedge/crystal cleavage silhouette
+        let stretchX = rng.range(0.72, 1.38)
+        let stretchY = rng.range(0.58, 1.24)
+        let stretchZ = rng.range(0.64, 1.28)
+
+        let topApex = SIMD3<Float>(
+            rng.range(-0.34, 0.34) * s * stretchX,
+            rng.range(0.62, 1.05) * s * stretchY,
+            rng.range(-0.34, 0.34) * s * stretchZ
+        )
+        let bottomApex = SIMD3<Float>(
+            rng.range(-0.38, 0.38) * s * stretchX,
+            -rng.range(0.52, 0.96) * s * stretchY,
+            rng.range(-0.38, 0.38) * s * stretchZ
+        )
+
+        // 6 irregular equatorial cleavage vertices forming a sharp 12-face asymmetric crystal bipyramid
+        let beltCount = 6
+        var belt: [SIMD3<Float>] = []
+        belt.reserveCapacity(beltCount)
+        for i in 0..<beltCount {
+            let baseAngle = (Float(i) / Float(beltCount)) * Float.pi * 2.0
+            let angle = baseAngle + rng.range(-0.28, 0.28)
+            let rad = rng.range(0.52, 1.12) * s
+            let yOff = rng.range(-0.26, 0.28) * s * stretchY
+            belt.append(
+                SIMD3<Float>(
+                    cos(angle) * rad * stretchX,
+                    yOff,
+                    sin(angle) * rad * stretchZ
                 )
-                geometry = pyr
-            } else {
-                let prism = SCNCylinder(radius: CGFloat(size * 0.58), height: CGFloat(size * 1.12))
-                prism.radialSegmentCount = variant == 1 ? 5 : 6
-                geometry = prism
-            }
-        default:
-            let box = SCNBox(
-                width: CGFloat(size * prng.range(0.75, 1.35)),
-                height: CGFloat(size * prng.range(0.55, 1.05)),
-                length: CGFloat(size * prng.range(0.75, 1.25)),
-                chamferRadius: CGFloat(size * 0.14)
             )
-            geometry = box
         }
 
-        geometry.materials = [material]
+        // Compute polyhedron centroid to mathematically guarantee 100% outward-facing winding
+        var center = topApex + bottomApex
+        for v in belt {
+            center += v
+        }
+        center /= Float(beltCount + 2)
+
+        var vertices: [SCNVector3] = []
+        var normals: [SCNVector3] = []
+        var uvs: [CGPoint] = []
+        var outerIndices: [UInt16] = []
+        var innerIndices: [UInt16] = []
+
+        vertices.reserveCapacity(beltCount * 6)
+        normals.reserveCapacity(beltCount * 6)
+        uvs.reserveCapacity(beltCount * 6)
+
+        func appendFacet(_ p0: SIMD3<Float>, _ p1: SIMD3<Float>, _ p2: SIMD3<Float>, isOuter: Bool) {
+            let a = p0
+            var b = p1
+            var c = p2
+            let faceCenter = (a + b + c) / 3.0
+            var rawN = simd_cross(b - a, c - a)
+            if simd_dot(rawN, faceCenter - center) < 0.0 {
+                swap(&b, &c)
+                rawN = -rawN
+            }
+            let nLen = simd_length(rawN)
+            let unitN = nLen > 1e-6 ? (rawN / nLen) : SIMD3<Float>(0.0, 1.0, 0.0)
+
+            // Build local planar UV tangent basis on the cleavage face
+            let refAxis = abs(unitN.y) < 0.9 ? SIMD3<Float>(0.0, 1.0, 0.0) : SIMD3<Float>(1.0, 0.0, 0.0)
+            let tanU = simd_normalize(simd_cross(refAxis, unitN))
+            let tanV = simd_cross(unitN, tanU)
+            let invSpan = 0.5 / max(0.01, s)
+
+            let baseIdx = UInt16(vertices.count)
+            let triVerts = [a, b, c]
+            for v in triVerts {
+                vertices.append(SCNVector3(v.x, v.y, v.z))
+                normals.append(SCNVector3(unitN.x, unitN.y, unitN.z))
+                let rel = v - center
+                let uCoord = CGFloat(min(1.0, max(0.0, 0.5 + simd_dot(rel, tanU) * invSpan)))
+                let vCoord = CGFloat(min(1.0, max(0.0, 0.5 + simd_dot(rel, tanV) * invSpan)))
+                uvs.append(CGPoint(x: uCoord, y: vCoord))
+            }
+
+            if isOuter {
+                outerIndices.append(baseIdx)
+                outerIndices.append(baseIdx + 1)
+                outerIndices.append(baseIdx + 2)
+            } else {
+                innerIndices.append(baseIdx)
+                innerIndices.append(baseIdx + 1)
+                innerIndices.append(baseIdx + 2)
+            }
+        }
+
+        // Upper cap (6 facets) & lower cap (6 facets) -> 12 crisp flat-shaded faces (36 vertices).
+        // Exterior crust occupies 5 facets (0...2 top, 0...1 bottom); freshly cleaved inner flesh occupies 7 facets!
+        for i in 0..<beltCount {
+            let next = (i + 1) % beltCount
+            let isOuterTop = i < 3
+            let isOuterBottom = i < 2
+            appendFacet(topApex, belt[next], belt[i], isOuter: isOuterTop)
+            appendFacet(bottomApex, belt[i], belt[next], isOuter: isOuterBottom)
+        }
+
+        let vertexSource = SCNGeometrySource(vertices: vertices)
+        let normalSource = SCNGeometrySource(normals: normals)
+        let uvSource = SCNGeometrySource(textureCoordinates: uvs)
+        let outerElement = SCNGeometryElement(indices: outerIndices, primitiveType: .triangles)
+        let innerElement = SCNGeometryElement(indices: innerIndices, primitiveType: .triangles)
+
+        return SCNGeometry(sources: [vertexSource, normalSource, uvSource], elements: [outerElement, innerElement])
+    }
+
+    /// Generates a smooth continuous Archimedean spiral shaving ribbon (silky soap/wax/chocolate curl).
+    private static func makeCurledRibbonGeometry(
+        width: Float,
+        maxRadius: Float,
+        turns: Float
+    ) -> SCNGeometry {
+        let steps = 16
+        let halfW = width * 0.5
+        let totalAngle = turns * Float.pi * 2.0
+
+        var vertices: [SCNVector3] = []
+        var normals: [SCNVector3] = []
+        var uvs: [CGPoint] = []
+        var indices: [UInt16] = []
+
+        vertices.reserveCapacity((steps + 1) * 2)
+        normals.reserveCapacity((steps + 1) * 2)
+        uvs.reserveCapacity((steps + 1) * 2)
+
+        for i in 0...steps {
+            let t = Float(i) / Float(steps)
+            let theta = t * totalAngle
+            let radius = maxRadius * (1.0 - t * 0.68)
+            let cx = cos(theta) * radius
+            let cy = sin(theta) * radius
+            let nx = cos(theta)
+            let ny = sin(theta)
+            let taper = 1.0 - t * 0.22
+            let zHalf = halfW * taper
+            let zDrift = sin(t * Float.pi) * (width * 0.14)
+
+            vertices.append(SCNVector3(cx, cy, -zHalf + zDrift))
+            normals.append(SCNVector3(nx, ny, 0.0))
+            uvs.append(CGPoint(x: CGFloat(t), y: 0.0))
+
+            vertices.append(SCNVector3(cx, cy, zHalf + zDrift))
+            normals.append(SCNVector3(nx, ny, 0.0))
+            uvs.append(CGPoint(x: CGFloat(t), y: 1.0))
+
+            if i < steps {
+                let row = UInt16(i * 2)
+                indices.append(row)
+                indices.append(row + 1)
+                indices.append(row + 2)
+
+                indices.append(row + 1)
+                indices.append(row + 3)
+                indices.append(row + 2)
+            }
+        }
+
+        let vertexSource = SCNGeometrySource(vertices: vertices)
+        let normalSource = SCNGeometrySource(normals: normals)
+        let uvSource = SCNGeometrySource(textureCoordinates: uvs)
+        let element = SCNGeometryElement(indices: indices, primitiveType: .triangles)
+        return SCNGeometry(sources: [vertexSource, normalSource, uvSource], elements: [element])
+    }
+
+    private func makeFacetedShardNode(
+        seed: UInt64,
+        size: Float,
+        outerMaterial: SCNMaterial,
+        innerMaterial: SCNMaterial
+    ) -> SCNNode {
+        let geometry = Self.makeFacetedShardGeometry(seed: seed, size: size)
+        geometry.materials = [outerMaterial, innerMaterial]
         return SCNNode(geometry: geometry)
+    }
+
+    private func makeCarvingRibbonMaterial(for specimen: ASMRSpecimen) -> SCNMaterial {
+        let ribbonHex = blendHex(specimen.primaryHex, specimen.innerHex, t: 0.34)
+        let mat = makeSolidPBRMaterial(hex: ribbonHex, roughness: 0.24, metalness: 0.02)
+        mat.transparency = 0.86
+        mat.transparencyMode = .aOne
+        mat.blendMode = .alpha
+        mat.isDoubleSided = true
+        mat.clearCoat.contents = NSNumber(value: 0.40)
+        mat.clearCoat.intensity = 1.0
+        return mat
     }
 
     private func emitParticulateBurst(
@@ -3112,24 +3571,28 @@ public final class NieNieSceneController: NSObject {
         host.simdPosition = origin
         debrisRoot.addChildNode(host)
 
+        let isPowdery = specimen.family == .mineralChalk || specimen.geometryKind == .floralFoam
         let ps = SCNParticleSystem()
-        ps.particleImage = StudioAtmosphereCache.softParticleImage()
+        ps.particleImage = isPowdery
+            ? StudioAtmosphereCache.softParticleImage()
+            : StudioAtmosphereCache.sparkleParticleImage()
         ps.loops = false
         ps.emissionDuration = 0.08
-        ps.birthRate = CGFloat(max(40, count * 12))
-        ps.particleLifeSpan = specimen.family == .mineralChalk ? 1.15 : 0.72
-        ps.particleLifeSpanVariation = 0.26
-        ps.particleSize = specimen.family == .mineralChalk ? 0.09 : 0.042
-        ps.particleSizeVariation = 0.025
-        ps.particleColor = uiColor(hex: specimen.particleHex, alpha: specimen.family == .mineralChalk ? 0.52 : 0.78)
-        ps.particleColorVariation = SCNVector4(0.06, 0.06, 0.06, 0.14)
-        ps.emitterShape = SCNSphere(radius: 0.22)
+        ps.birthRate = CGFloat(max(36, count * 10))
+        ps.particleLifeSpan = isPowdery ? 1.05 : 0.64
+        ps.particleLifeSpanVariation = 0.22
+        // Crisp sparkling micro-droplets & frost mist strictly within 0.025...0.055 (zero snow-blobs!)
+        ps.particleSize = isPowdery ? 0.044 : 0.026
+        ps.particleSizeVariation = 0.010
+        ps.particleColor = uiColor(hex: specimen.particleHex, alpha: isPowdery ? 0.44 : 0.72)
+        ps.particleColorVariation = SCNVector4(0.05, 0.05, 0.05, 0.14)
+        ps.emitterShape = SCNSphere(radius: 0.10)
         ps.birthLocation = .surface
-        ps.spreadingAngle = 145.0
-        ps.particleVelocity = CGFloat(1.3 + intensity * 1.6)
-        ps.particleVelocityVariation = 0.75
-        ps.dampingFactor = specimen.family == .mineralChalk ? 2.4 : 0.65
-        ps.acceleration = SCNVector3(0.0, specimen.family == .mineralChalk ? -1.4 : -5.8, 0.0)
+        ps.spreadingAngle = 140.0
+        ps.particleVelocity = CGFloat(0.55 + intensity * 0.78)
+        ps.particleVelocityVariation = 0.35
+        ps.dampingFactor = isPowdery ? 2.2 : 0.65
+        ps.acceleration = SCNVector3(0.0, isPowdery ? -0.95 : -3.8, 0.0)
         ps.isAffectedByGravity = false
         ps.isLightingEnabled = false
         ps.blendMode = .alpha
@@ -3140,7 +3603,7 @@ public final class NieNieSceneController: NSObject {
         host.addParticleSystem(ps)
         host.runAction(
             SCNAction.sequence([
-                SCNAction.wait(duration: 1.8),
+                SCNAction.wait(duration: 1.6),
                 SCNAction.removeFromParentNode()
             ])
         )
@@ -3154,10 +3617,15 @@ public final class NieNieSceneController: NSObject {
         clearChildren(of: debrisRoot)
     }
 
-    // MARK: - Live Animated 3D Tactile Tool Rigging
+    // MARK: - Live Animated 3D Tactile Tool Rigging (Cleanly Proportioned & Fully Framed!)
 
-    private func rebuildActiveToolRig(tool: TactileTool, quality: GraphicsQualityTier) {
+    private func rebuildActiveToolRig(
+        tool: TactileTool,
+        specimen: ASMRSpecimen,
+        quality: GraphicsQualityTier
+    ) {
         clearChildren(of: toolRigRoot)
+        activePeelCurlNode = nil
         let q = quality.qualityIndex
         let steelMat = ProceduralASMRTextures.makePBRMaterial(preset: .damascusSteel, quality: q)
         let brassMat = ProceduralASMRTextures.makePBRMaterial(preset: .antiqueBrass, quality: q)
@@ -3167,135 +3635,148 @@ public final class NieNieSceneController: NSObject {
 
         switch tool {
         case .hinokiKnife:
-            // Gleaming Japanese Damascus steel Santoku blade + octagonal oiled walnut handle
+            // Proportioned Japanese Damascus steel Santoku knife + brass bolster + octagonal oiled walnut handle
             let bladePath = UIBezierPath()
-            bladePath.move(to: CGPoint(x: -0.78, y: -0.16))
-            bladePath.addLine(to: CGPoint(x: 0.44, y: -0.16))
-            bladePath.addQuadCurve(to: CGPoint(x: 0.68, y: 0.14), controlPoint: CGPoint(x: 0.66, y: -0.12))
-            bladePath.addLine(to: CGPoint(x: -0.78, y: 0.18))
+            bladePath.move(to: CGPoint(x: -0.26, y: -0.068))
+            bladePath.addLine(to: CGPoint(x: 0.18, y: -0.068))
+            bladePath.addQuadCurve(to: CGPoint(x: 0.29, y: 0.058), controlPoint: CGPoint(x: 0.28, y: -0.048))
+            bladePath.addLine(to: CGPoint(x: -0.26, y: 0.072))
             bladePath.close()
 
-            let bladeShape = SCNShape(path: bladePath, extrusionDepth: 0.024)
-            bladeShape.chamferRadius = 0.006
+            let bladeShape = SCNShape(path: bladePath, extrusionDepth: 0.010)
+            bladeShape.chamferRadius = 0.0025
             bladeShape.materials = [steelMat]
             let blade = SCNNode(geometry: bladeShape)
-            blade.simdPosition = SIMD3<Float>(0.0, 0.0, -0.012)
+            blade.simdPosition = SIMD3<Float>(0.0, 0.0, -0.005)
             rig.addChildNode(blade)
 
-            // Brass bolster collar
-            let bolster = SCNNode(geometry: SCNCylinder(radius: 0.088, height: 0.12))
-            (bolster.geometry as? SCNCylinder)?.radialSegmentCount = 8
-            bolster.geometry?.materials = [brassMat]
+            let bolsterGeo = SCNCylinder(radius: 0.032, height: 0.046)
+            bolsterGeo.radialSegmentCount = 8
+            bolsterGeo.materials = [brassMat]
+            let bolster = SCNNode(geometry: bolsterGeo)
             bolster.simdEulerAngles = SIMD3<Float>(0.0, 0.0, Float.pi * 0.5)
-            bolster.simdPosition = SIMD3<Float>(-0.84, 0.06, 0.0)
+            bolster.simdPosition = SIMD3<Float>(-0.285, 0.022, 0.0)
             rig.addChildNode(bolster)
 
-            // Octagonal oiled walnut handle
-            let handle = SCNNode(geometry: SCNCylinder(radius: 0.086, height: 0.82))
-            (handle.geometry as? SCNCylinder)?.radialSegmentCount = 8
-            handle.geometry?.materials = [walnutMat]
+            let handleGeo = SCNCylinder(radius: 0.032, height: 0.26)
+            handleGeo.radialSegmentCount = 8
+            handleGeo.materials = [walnutMat]
+            let handle = SCNNode(geometry: handleGeo)
             handle.simdEulerAngles = SIMD3<Float>(0.0, 0.0, Float.pi * 0.5)
-            handle.simdPosition = SIMD3<Float>(-1.30, 0.06, 0.0)
+            handle.simdPosition = SIMD3<Float>(-0.435, 0.022, 0.0)
             rig.addChildNode(handle)
 
         case .carvingBlade:
-            // Slender curved steel paring / soap-carving blade + brass ferrule + turned walnut handle
+            // Slender curved artisan paring / soap-carving blade + brass ferrule + turned walnut handle
             let bladePath = UIBezierPath()
-            bladePath.move(to: CGPoint(x: -0.25, y: -0.065))
-            bladePath.addQuadCurve(to: CGPoint(x: 0.46, y: 0.02), controlPoint: CGPoint(x: 0.22, y: -0.09))
-            bladePath.addLine(to: CGPoint(x: -0.25, y: 0.055))
+            bladePath.move(to: CGPoint(x: -0.10, y: -0.028))
+            bladePath.addQuadCurve(to: CGPoint(x: 0.24, y: 0.012), controlPoint: CGPoint(x: 0.11, y: -0.040))
+            bladePath.addLine(to: CGPoint(x: -0.10, y: 0.024))
             bladePath.close()
 
-            let bladeShape = SCNShape(path: bladePath, extrusionDepth: 0.016)
-            bladeShape.chamferRadius = 0.004
+            let bladeShape = SCNShape(path: bladePath, extrusionDepth: 0.007)
+            bladeShape.chamferRadius = 0.002
             bladeShape.materials = [steelMat]
             let blade = SCNNode(geometry: bladeShape)
-            blade.simdPosition = SIMD3<Float>(0.0, 0.0, -0.008)
+            blade.simdPosition = SIMD3<Float>(0.0, 0.0, -0.0035)
             rig.addChildNode(blade)
 
-            let ferrule = SCNNode(geometry: SCNCylinder(radius: 0.056, height: 0.14))
+            let ferrule = SCNNode(geometry: SCNCylinder(radius: 0.024, height: 0.056))
             ferrule.geometry?.materials = [brassMat]
             ferrule.simdEulerAngles = SIMD3<Float>(0.0, 0.0, Float.pi * 0.5)
-            ferrule.simdPosition = SIMD3<Float>(-0.32, 0.0, 0.0)
+            ferrule.simdPosition = SIMD3<Float>(-0.128, 0.0, 0.0)
             rig.addChildNode(ferrule)
 
-            let handle = SCNNode(geometry: SCNCapsule(capRadius: 0.062, height: 0.88))
+            let handle = SCNNode(geometry: SCNCapsule(capRadius: 0.027, height: 0.36))
             handle.geometry?.materials = [walnutMat]
             handle.simdEulerAngles = SIMD3<Float>(0.0, 0.0, Float.pi * 0.5)
-            handle.simdPosition = SIMD3<Float>(-0.80, 0.0, 0.0)
+            handle.simdPosition = SIMD3<Float>(-0.33, 0.0, 0.0)
             rig.addChildNode(handle)
 
+            // Active translucent curled lavender/specimen ribbon peeling visibly RIGHT OFF the blade edge!
+            let peelGeo = Self.makeCurledRibbonGeometry(width: 0.082, maxRadius: 0.058, turns: 1.45)
+            peelGeo.materials = [makeCarvingRibbonMaterial(for: specimen)]
+            let peelCurl = SCNNode(geometry: peelGeo)
+            peelCurl.name = "activePeelCurl"
+            peelCurl.simdPosition = SIMD3<Float>(0.12, 0.052, 0.012)
+            peelCurl.simdEulerAngles = SIMD3<Float>(0.18, -0.25, 0.42)
+            rig.addChildNode(peelCurl)
+            activePeelCurlNode = peelCurl
+
         case .brassSpoon:
-            // Sculpted antique brass French tasting spoon
-            let bowl = SCNNode(geometry: SCNSphere(radius: 0.22))
-            bowl.geometry?.materials = [brassMat]
-            bowl.simdScale = SIMD3<Float>(1.38, 0.36, 0.94)
-            bowl.simdPosition = SIMD3<Float>(0.34, 0.0, 0.0)
+            // Sculpted antique brass French tasting spoon cleanly proportioned to sit above crystal ice & brulee
+            let bowlSphere = SCNSphere(radius: 0.088)
+            bowlSphere.segmentCount = 32
+            bowlSphere.materials = [brassMat]
+            let bowl = SCNNode(geometry: bowlSphere)
+            bowl.simdScale = SIMD3<Float>(1.36, 0.32, 0.88)
+            bowl.simdPosition = SIMD3<Float>(0.15, 0.0, 0.0)
             rig.addChildNode(bowl)
 
-            let stem = SCNNode(geometry: SCNCylinder(radius: 0.032, height: 1.24))
+            // Subtle upper concave dimple rim accent
+            let stem = SCNNode(geometry: SCNCylinder(radius: 0.013, height: 0.46))
             stem.geometry?.materials = [brassMat]
-            stem.simdEulerAngles = SIMD3<Float>(0.0, 0.0, Float.pi * 0.5 - 0.12)
-            stem.simdPosition = SIMD3<Float>(-0.46, 0.07, 0.0)
+            stem.simdEulerAngles = SIMD3<Float>(0.0, 0.0, Float.pi * 0.5 - 0.14)
+            stem.simdPosition = SIMD3<Float>(-0.18, 0.032, 0.0)
             rig.addChildNode(stem)
 
-            let finial = SCNNode(geometry: SCNSphere(radius: 0.056))
+            let finial = SCNNode(geometry: SCNSphere(radius: 0.024))
             finial.geometry?.materials = [brassMat]
-            finial.simdScale = SIMD3<Float>(1.4, 0.72, 1.0)
-            finial.simdPosition = SIMD3<Float>(-1.08, 0.14, 0.0)
+            finial.simdScale = SIMD3<Float>(1.4, 0.70, 1.0)
+            finial.simdPosition = SIMD3<Float>(-0.42, 0.064, 0.0)
             rig.addChildNode(finial)
 
         case .walnutRoller:
-            // Heavy turned oiled walnut roller cylinder + brass collars + axle handles
-            let drum = SCNNode(geometry: SCNCylinder(radius: 0.23, height: 1.56))
-            (drum.geometry as? SCNCylinder)?.radialSegmentCount = 32
-            drum.geometry?.materials = [walnutMat]
+            // Turned oiled walnut dowel roller + antique brass collars + axle handles (fits cleanly in frame!)
+            let drumGeo = SCNCylinder(radius: 0.092, height: 0.60)
+            drumGeo.radialSegmentCount = 32
+            drumGeo.materials = [walnutMat]
+            let drum = SCNNode(geometry: drumGeo)
             drum.simdEulerAngles = SIMD3<Float>(0.0, 0.0, Float.pi * 0.5)
             drum.name = "rollerDrum"
             rig.addChildNode(drum)
 
             for side in [-1.0 as Float, 1.0 as Float] {
-                let collar = SCNNode(geometry: SCNCylinder(radius: 0.238, height: 0.055))
+                let collar = SCNNode(geometry: SCNCylinder(radius: 0.096, height: 0.024))
                 collar.geometry?.materials = [brassMat]
                 collar.simdEulerAngles = SIMD3<Float>(0.0, 0.0, Float.pi * 0.5)
-                collar.simdPosition = SIMD3<Float>(side * 0.78, 0.0, 0.0)
+                collar.simdPosition = SIMD3<Float>(side * 0.305, 0.0, 0.0)
                 rig.addChildNode(collar)
 
-                let handle = SCNNode(geometry: SCNCapsule(capRadius: 0.068, height: 0.42))
+                let handle = SCNNode(geometry: SCNCapsule(capRadius: 0.028, height: 0.17))
                 handle.geometry?.materials = [walnutMat]
                 handle.simdEulerAngles = SIMD3<Float>(0.0, 0.0, Float.pi * 0.5)
-                handle.simdPosition = SIMD3<Float>(side * 1.00, 0.0, 0.0)
+                handle.simdPosition = SIMD3<Float>(side * 0.395, 0.0, 0.0)
                 rig.addChildNode(handle)
             }
 
         case .pinchCrush, .burstPop:
-            // Subtle luminous champagne-gold tactile focus ring hugging the press point
+            // Delicate luminous champagne-gold tactile focus ring hugging the press point
             let ringMat = SCNMaterial()
             ringMat.lightingModel = .physicallyBased
             ringMat.diffuse.contents = uiColor(hex: 0xD8A85C)
             ringMat.metalness.contents = NSNumber(value: 0.72)
             ringMat.roughness.contents = NSNumber(value: 0.24)
             ringMat.emission.contents = uiColor(hex: 0xD8A85C)
-            ringMat.emission.intensity = 0.24
+            ringMat.emission.intensity = 0.20
 
-            let mainRing = SCNNode(geometry: SCNTorus(ringRadius: tool == .burstPop ? 0.24 : 0.46, pipeRadius: 0.015))
+            let mainRing = SCNNode(geometry: SCNTorus(ringRadius: tool == .burstPop ? 0.105 : 0.21, pipeRadius: 0.006))
             mainRing.geometry?.materials = [ringMat]
             mainRing.name = "focusRing"
             rig.addChildNode(mainRing)
 
             if tool == .pinchCrush {
-                let innerRing = SCNNode(geometry: SCNTorus(ringRadius: 0.30, pipeRadius: 0.009))
+                let innerRing = SCNNode(geometry: SCNTorus(ringRadius: 0.135, pipeRadius: 0.004))
                 innerRing.geometry?.materials = [ringMat]
-                innerRing.opacity = 0.62
+                innerRing.opacity = 0.56
                 innerRing.name = "innerFocusRing"
                 rig.addChildNode(innerRing)
             } else {
-                // Compact cross-point precision pips for Pop & Burst
                 for i in 0..<4 {
                     let a = (Float(i) / 4.0) * Float.pi * 2.0
-                    let pip = SCNNode(geometry: SCNSphere(radius: 0.022))
+                    let pip = SCNNode(geometry: SCNSphere(radius: 0.010))
                     pip.geometry?.materials = [ringMat]
-                    pip.simdPosition = SIMD3<Float>(cos(a) * 0.24, 0.0, sin(a) * 0.24)
+                    pip.simdPosition = SIMD3<Float>(cos(a) * 0.105, 0.0, sin(a) * 0.105)
                     rig.addChildNode(pip)
                 }
             }
@@ -3323,79 +3804,85 @@ public final class NieNieSceneController: NSObject {
         let interacting = snapshot.isInteracting
         let stress = Float(finiteClamped(snapshot.stressFraction, 0.0, 1.0))
         let heroTop = heroMeshBoundsSize.y
-        let hoverBreath = sin(toolMotionPhase * 2.2) * 0.025
+        let hoverBreath = sin(toolMotionPhase * 2.2) * 0.010
 
         switch snapshot.activeTool {
         case .hinokiKnife:
             rig.opacity = 1.0
-            let cutX = interacting ? smoothedFingerX * 0.72 : 0.44
-            let chopDrop = toolStrikeImpulse * 0.34 + (interacting ? 0.18 : 0.0)
-            let y = max(0.24, heroTop + 0.36 - chopDrop + hoverBreath)
-            let z = interacting ? smoothedFingerY * 0.36 : 0.06
+            let cutX = interacting ? smoothedFingerX * 0.30 : 0.22
+            let chopDrop = toolStrikeImpulse * 0.14 + (interacting ? 0.06 : 0.0)
+            let y = max(0.14, heroTop + 0.12 - chopDrop + hoverBreath)
+            let z = interacting ? smoothedFingerY * 0.16 : -0.02
             rig.simdPosition = SIMD3<Float>(cutX, y, z)
             rig.simdEulerAngles = SIMD3<Float>(
-                0.08,
-                Float.pi * 0.5 + 0.16,
-                -0.18 - toolStrikeImpulse * 0.24
+                0.16,
+                Float.pi * 0.72,
+                0.14 + toolStrikeImpulse * 0.18
             )
 
         case .carvingBlade:
             rig.opacity = 1.0
-            let glideX = interacting ? smoothedFingerX * 0.74 : -0.34
-            let y = max(0.26, heroTop + 0.14 - (interacting ? 0.10 : 0.0) + hoverBreath)
-            let z = interacting ? smoothedFingerY * 0.38 : 0.18
+            let glideX = interacting ? smoothedFingerX * 0.28 : -0.10
+            let y = max(0.14, heroTop + 0.048 - (interacting ? 0.032 : 0.0) + hoverBreath)
+            let z = interacting ? smoothedFingerY * 0.15 : 0.075
             rig.simdPosition = SIMD3<Float>(glideX, y, z)
             rig.simdEulerAngles = SIMD3<Float>(
-                0.22,
-                0.24,
-                -0.36 - toolStrikeImpulse * 0.18
+                0.14,
+                -0.18,
+                -0.28 - toolStrikeImpulse * 0.14
             )
+            if let peel = activePeelCurlNode {
+                let showPeel = snapshot.shavingsCurled > 0 || interacting || snapshot.specimen.geometryKind == .soapBar
+                peel.isHidden = showPeel == false
+                let peelPulse = 1.0 + sin(toolMotionPhase * 2.8) * 0.04
+                peel.simdScale = SIMD3<Float>(repeating: peelPulse)
+            }
 
         case .brassSpoon:
             rig.opacity = 1.0
-            let tapX = interacting ? smoothedFingerX * 0.55 : -0.78
-            let strikeDip = toolStrikeImpulse * 0.42
-            let y = max(0.32, heroTop + 0.46 - strikeDip + hoverBreath)
-            let z = interacting ? smoothedFingerY * 0.35 : 0.22
+            let tapX = interacting ? smoothedFingerX * 0.22 : -0.14
+            let strikeDip = toolStrikeImpulse * 0.15
+            let y = max(0.18, heroTop + 0.12 - strikeDip + hoverBreath)
+            let z = interacting ? smoothedFingerY * 0.14 : 0.08
             rig.simdPosition = SIMD3<Float>(tapX, y, z)
             rig.simdEulerAngles = SIMD3<Float>(
-                0.14,
-                -0.28,
-                -0.32 - toolStrikeImpulse * 0.44
+                0.10,
+                -0.20,
+                -0.26 - toolStrikeImpulse * 0.36
             )
 
         case .walnutRoller:
             rig.opacity = 1.0
-            let rollZ = interacting ? smoothedFingerY * 0.62 : -0.58 + sin(toolMotionPhase * 1.4) * 0.08
-            let rollX = interacting ? smoothedFingerX * 0.35 : 0.0
-            let y = max(0.26, heroTop + 0.22 - (interacting ? 0.14 : 0.0))
+            let rollZ = interacting ? smoothedFingerY * 0.22 : -0.08 + sin(toolMotionPhase * 1.4) * 0.035
+            let rollX = interacting ? smoothedFingerX * 0.14 : 0.0
+            let y = max(0.12, heroTop + 0.095 - (interacting ? 0.035 : 0.0))
             rig.simdPosition = SIMD3<Float>(rollX, y, rollZ)
             rig.simdEulerAngles = SIMD3<Float>(0.0, 0.0, 0.0)
             if let drum = rig.childNode(withName: "rollerDrum", recursively: false) {
-                drum.simdEulerAngles = SIMD3<Float>(rollZ * 4.2, 0.0, Float.pi * 0.5)
+                drum.simdEulerAngles = SIMD3<Float>(rollZ * 9.5, 0.0, Float.pi * 0.5)
             }
 
         case .pinchCrush:
             let showPresence = interacting || stress > 0.08
-            rig.opacity = showPresence ? CGFloat(interacting ? 0.88 : 0.52) : 0.22
-            let pinchScale = max(0.56, 1.12 - stress * 0.48)
+            rig.opacity = showPresence ? CGFloat(interacting ? 0.80 : 0.44) : 0.18
+            let pinchScale = max(0.58, 1.08 - stress * 0.44)
             rig.simdScale = SIMD3<Float>(pinchScale, 1.0, pinchScale)
             rig.simdPosition = SIMD3<Float>(
-                interacting ? smoothedFingerX * 0.42 : 0.0,
-                heroTop * 0.52 + 0.04,
-                interacting ? smoothedFingerY * 0.32 : 0.0
+                interacting ? smoothedFingerX * 0.20 : 0.0,
+                heroTop * 0.52 + 0.02,
+                interacting ? smoothedFingerY * 0.15 : 0.0
             )
             rig.simdEulerAngles = SIMD3<Float>(0.0, toolMotionPhase * 0.35, 0.0)
 
         case .burstPop:
             let showPresence = interacting || snapshot.cellsPopped > 0
-            rig.opacity = showPresence ? CGFloat(interacting ? 0.90 : 0.48) : 0.24
-            let pulse = 1.0 + toolStrikeImpulse * 0.28
+            rig.opacity = showPresence ? CGFloat(interacting ? 0.82 : 0.42) : 0.20
+            let pulse = 1.0 + toolStrikeImpulse * 0.24
             rig.simdScale = SIMD3<Float>(pulse, 1.0, pulse)
             rig.simdPosition = SIMD3<Float>(
-                interacting ? smoothedFingerX * 0.72 : 0.0,
-                heroTop + 0.08,
-                interacting ? smoothedFingerY * 0.68 : 0.0
+                interacting ? smoothedFingerX * 0.32 : 0.0,
+                heroTop + 0.035,
+                interacting ? smoothedFingerY * 0.30 : 0.0
             )
             rig.simdEulerAngles = SIMD3<Float>(0.0, -toolMotionPhase * 0.45, 0.0)
         }
@@ -3426,11 +3913,25 @@ public final class NieNieSceneController: NSObject {
         mat.diffuse.contents = uiColor(hex: tintHex)
         mat.roughness.contents = NSNumber(value: Double(min(1.0, max(0.03, roughness))))
         mat.metalness.contents = NSNumber(value: 0.04)
-        mat.fresnelExponent = 2.1
+        mat.fresnelExponent = 2.4
         mat.transparency = min(1.0, max(0.10, transparency))
         mat.transparencyMode = .aOne
         mat.blendMode = .alpha
         return mat
+    }
+
+    private func blendHex(_ a: UInt32, _ b: UInt32, t: Double) -> UInt32 {
+        let f = min(1.0, max(0.0, t))
+        let ar = Double((a >> 16) & 0xFF)
+        let ag = Double((a >> 8) & 0xFF)
+        let ab = Double(a & 0xFF)
+        let br = Double((b >> 16) & 0xFF)
+        let bg = Double((b >> 8) & 0xFF)
+        let bb = Double(b & 0xFF)
+        let r = UInt32(min(255.0, max(0.0, (ar + (br - ar) * f).rounded())))
+        let g = UInt32(min(255.0, max(0.0, (ag + (bg - ag) * f).rounded())))
+        let bl = UInt32(min(255.0, max(0.0, (ab + (bb - ab) * f).rounded())))
+        return (r << 16) | (g << 8) | bl
     }
 
     private func uiColor(hex: UInt32, alpha: CGFloat = 1.0) -> UIColor {

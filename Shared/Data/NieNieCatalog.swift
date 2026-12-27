@@ -96,7 +96,7 @@ public enum NieNieCatalog: Sendable {
             nameZH: "原生带蜜蜂巢",
             nameEN: "Raw Golden Honeycomb",
             shortNameZH: "原生蜂巢",
-            shortNameEN: "Raw Honeycomb",
+            shortNameEN: "Honeycomb",
             subtitleZH: "六角蜂蜡巢壁与琥珀原蜜交织，切压间清脆蜡响混融黏稠蜜音",
             subtitleEN: "Hexagonal raw beeswax cells brimming with wildflower honey for crisp wax snaps and lush squelch",
             asmrNotesZH: ["蜂蜡脆断", "黏稠蜜响", "六角蜂室"],
@@ -150,7 +150,7 @@ public enum NieNieCatalog: Sendable {
             nameZH: "丝绒烘焙粉饼",
             nameEN: "Velvet Pressed Powder",
             shortNameZH: "丝绒粉饼",
-            shortNameEN: "Velvet Powder",
+            shortNameEN: "Silk Powder",
             subtitleZH: "压实烘焙矿物质丝绒粉饼，刻刀推刮化作云雾般细腻干粉声",
             subtitleEN: "Baked mineral compact that fractures with a velvety dry thud and airy powder sift",
             asmrNotesZH: ["低沉块裂", "粉雾轻沙", "丝绒刮削"],
@@ -204,7 +204,7 @@ public enum NieNieCatalog: Sendable {
             nameZH: "窑烤酥皮法棍",
             nameEN: "Artisan Crust Baguette",
             shortNameZH: "酥皮法棍",
-            shortNameEN: "Baguette Crust",
+            shortNameEN: "Baguette",
             subtitleZH: "石窑蒸汽烘烤起泡金黄酥皮，锯齿薄刃切落伴随多层干脆爆裂",
             subtitleEN: "Blistered hearth-baked sourdough crust crackling through crisp dry layers under the blade",
             asmrNotesZH: ["起泡酥皮", "多层干脆", "窑烤气孔"],
@@ -231,7 +231,7 @@ public enum NieNieCatalog: Sendable {
             nameZH: "马尔顿片状海盐",
             nameEN: "Maldon Sea Salt Pyramid",
             shortNameZH: "片状海盐",
-            shortNameEN: "Flaky Sea Salt",
+            shortNameEN: "Flaky Salt",
             subtitleZH: "中空金字塔晶簇海盐砖，黑胡桃压滚碾过瞬间泛起细密盐晶脆潮",
             subtitleEN: "Hollow pyramid sea salt crystals that dissolve into a shimmering mineral crackle under the roller",
             asmrNotesZH: ["金字塔盐晶", "细密碾脆", "矿物微响"],
@@ -258,7 +258,7 @@ public enum NieNieCatalog: Sendable {
             nameZH: "京都干脆红枫叶",
             nameEN: "Crisp Autumn Maple Leaf",
             shortNameZH: "干脆枫叶",
-            shortNameEN: "Autumn Leaf",
+            shortNameEN: "Maple Leaf",
             subtitleZH: "深秋自然风干的深红掌状枫叶，碾压间释放极致清干的叶脉碎裂声",
             subtitleEN: "Sun-dried Kyoto crimson maple leaf releasing papery autumn crinkles and delicate vein snaps",
             asmrNotesZH: ["干脆叶脉", "秋叶轻碾", "细腻纸脆"],
@@ -341,7 +341,7 @@ public enum NieNieCatalog: Sendable {
             nameZH: "冰霜冻草莓",
             nameEN: "Frosted Ruby Strawberry",
             shortNameZH: "冻草莓",
-            shortNameEN: "Frozen Berry",
+            shortNameEN: "Strawberry",
             subtitleZH: "裹满极细白霜的章姬冻草莓，切开瞬间呈现冰晶沙瓤脆切感",
             subtitleEN: "Rime-dusted ruby strawberry slicing with a crisp frost crack and dense frozen-sorbet core",
             asmrNotesZH: ["冰霜切响", "沙瓤脆断", "冷雾果粒"],
@@ -368,7 +368,7 @@ public enum NieNieCatalog: Sendable {
             nameZH: "寒霜蓝莓簇",
             nameEN: "Frosted Blueberry Cluster",
             shortNameZH: "冻蓝莓簇",
-            shortNameEN: "Frozen Berries",
+            shortNameEN: "Blueberries",
             subtitleZH: "16 颗结满银白果霜的冰冻蓝莓果簇，逐颗按爆体验冰皮脆浆音色",
             subtitleEN: "16 frost-bloomed wild blueberries ready to pop one by one in crisp stereo bursts",
             asmrNotesZH: ["16粒冰爆", "果霜脆裂", "浆果微汁"],
@@ -503,7 +503,7 @@ public enum NieNieCatalog: Sendable {
             nameZH: "焦糖海盐马卡龙",
             nameEN: "Salted Caramel Macaron",
             shortNameZH: "马卡龙",
-            shortNameEN: "Caramel Macaron",
+            shortNameEN: "Macaron",
             subtitleZH: "细腻蕾丝裙边杏仁薄脆壳，指尖轻压即发出酥松空灵的蛋壳式脆裂",
             subtitleEN: "Delicate Parisian almond meringue shells that yield in airy, eggshell-thin pastry crackles",
             asmrNotesZH: ["蛋壳酥皮", "空灵轻裂", "海盐焦糖"],
@@ -530,7 +530,7 @@ public enum NieNieCatalog: Sendable {
             nameZH: "千层酥脆可颂",
             nameEN: "Flaky Butter Croissant",
             shortNameZH: "千层可颂",
-            shortNameEN: "Flaky Croissant",
+            shortNameEN: "Croissant",
             subtitleZH: "二十七层法国发酵黄油蜂窝起酥，一捏即奏响层层叠叠的干爽酥碎乐章",
             subtitleEN: "27-layer laminated butter pastry erupting into cascading whisper-light golden flakes",
             asmrNotesZH: ["千层起酥", "蜂窝酥碎", "连绵轻脆"],
@@ -638,7 +638,7 @@ public enum NieNieCatalog: Sendable {
             nameZH: "景德镇蛋壳薄瓷",
             nameEN: "Eggshell Thin Porcelain",
             shortNameZH: "蛋壳薄瓷",
-            shortNameEN: "Thin Porcelain",
+            shortNameEN: "Porcelain",
             subtitleZH: "透光如纸的高白瓷薄胎茶盏，黄铜匙叩击泛起清越瓷韵再凌厉崩碎",
             subtitleEN: "Translucent kiln-fired eggshell porcelain ringing with bell-like clarity before crisp fracture",
             asmrNotesZH: ["清越瓷韵", "玻璃质裂", "高频余鸣"],
@@ -692,7 +692,7 @@ public enum NieNieCatalog: Sendable {
             nameZH: "未干赤陶泥坯",
             nameEN: "Damp Terracotta Clay",
             shortNameZH: "赤陶泥坯",
-            shortNameEN: "Terracotta Clay",
+            shortNameEN: "Terracotta",
             subtitleZH: "陶艺拉坯级湿润细腻赤陶泥，刻刀推刮卷起厚实柔韧泥带与微沙泥音",
             subtitleEN: "Studio-wedged moist terracotta clay peeling in supple earthy ribbons with soft mineral whisper",
             asmrNotesZH: ["湿泥推刮", "柔韧泥带", "细腻微沙"],
@@ -719,7 +719,7 @@ public enum NieNieCatalog: Sendable {
             nameZH: "普罗旺斯薰衣草皂",
             nameEN: "Lavender Artisan Soap",
             shortNameZH: "薰衣草皂",
-            shortNameEN: "Lavender Soap",
+            shortNameEN: "Lavender",
             subtitleZH: "经典 ASMR 冷制微干薰衣草手工皂，刻刀划过即卷出连绵清脆皂花",
             subtitleEN: "Cured Provence cold-process soap bar engineered for razor-clean curls and silky blade whisper",
             asmrNotesZH: ["刻刀卷皂花", "清脆剪切", "丝滑轻嘶"],
@@ -746,7 +746,7 @@ public enum NieNieCatalog: Sendable {
             nameZH: "冰镇脆嫩青瓜",
             nameEN: "Chilled Crisp Cucumber",
             shortNameZH: "冰镇青瓜",
-            shortNameEN: "Crisp Cucumber",
+            shortNameEN: "Cucumber",
             subtitleZH: "冰水镇透的翠绿水果黄瓜，薄刃连切 12 片伴随清脆水嫩砧板声",
             subtitleEN: "Ice-chilled garden cucumber delivering juicy crisp chops and rhythmic Hinoki board knocks",
             asmrNotesZH: ["清脆水嫩", "桧木砧板声", "匀速薄切"],
@@ -827,7 +827,7 @@ public enum NieNieCatalog: Sendable {
             nameZH: "炭烤开口夏威夷果",
             nameEN: "Roasted Macadamia Shell",
             shortNameZH: "夏威夷果",
-            shortNameEN: "Macadamia Nut",
+            shortNameEN: "Macadamia",
             subtitleZH: "超硬木质开口果壳，黄铜轻叩触发干脆清响瞬间裂开露出奶白果仁",
             subtitleEN: "Dense roasted macadamia shell cracking cleanly along its seam to reveal the creamy kernel",
             asmrNotesZH: ["硬壳瞬裂", "木质清叩", "奶油果仁"],
@@ -881,7 +881,7 @@ public enum NieNieCatalog: Sendable {
             nameZH: "珠光脆响发泡史莱姆",
             nameEN: "Crunchy Pearl Floam",
             shortNameZH: "脆响泥",
-            shortNameEN: "Crunchy Floam",
+            shortNameEN: "Pearl Floam",
             subtitleZH: "密布 20 簇微米珠光发泡粒的解压史莱姆，捏压爆泡绵密清脆上瘾",
             subtitleEN: "Pearl micro-bead floam packed with 20 poppable pockets for intoxicating tactile bubble crunches",
             asmrNotesZH: ["微珠爆泡", "Q弹揉捏", "密集脆响"],
@@ -952,6 +952,36 @@ public enum NieNieCatalog: Sendable {
         return map
     }()
 
+    /// Precomputed normalized bilingual search corpus for instant zero-allocation-overhead filtering across all 34 specimens.
+    private static let searchCorpusByID: [String: String] = {
+        var map: [String: String] = [:]
+        map.reserveCapacity(specimens.count)
+        for item in specimens {
+            var fields: [String] = [
+                item.nameZH,
+                item.nameEN,
+                item.shortNameZH,
+                item.shortNameEN,
+                item.subtitleZH,
+                item.subtitleEN,
+                item.primaryTool.titleZH,
+                item.primaryTool.titleEN,
+                item.primaryTool.shortTitleZH,
+                item.primaryTool.shortTitleEN,
+                item.primaryTool.actionVerbZH,
+                item.primaryTool.actionVerbEN
+            ]
+            fields.append(contentsOf: item.asmrNotesZH)
+            fields.append(contentsOf: item.asmrNotesEN)
+            let aliases = searchAliases(for: item.id)
+            if aliases.isEmpty == false {
+                fields.append(aliases)
+            }
+            map[item.id] = normalizeSearchText(fields.joined(separator: " "))
+        }
+        return map
+    }()
+
     /// The 12 completely free tactile specimens.
     public static let freeSpecimens: [ASMRSpecimen] = specimens.filter { $0.isFree }
 
@@ -1002,7 +1032,7 @@ public enum NieNieCatalog: Sendable {
         )
     }()
 
-    // MARK: - Lookup Helpers
+    // MARK: - Lookup & Bilingual Search Helpers
 
     public static func specimen(id: String) -> ASMRSpecimen? {
         specimensByID[id]
@@ -1022,6 +1052,98 @@ public enum NieNieCatalog: Sendable {
 
     public static func specimens(supporting tool: TactileTool) -> [ASMRSpecimen] {
         specimens.filter { $0.supportedTools.contains(tool) }
+    }
+
+    /// Fast case- and diacritic-insensitive bilingual search across all 34 specimens.
+    /// Matches across `nameZH`, `nameEN`, `shortNameZH`, `shortNameEN`, `subtitleZH`, `subtitleEN`,
+    /// `asmrNotesZH`, `asmrNotesEN`, `primaryTool` names, and natural bilingual synonyms.
+    public static func searchSpecimens(
+        query: String,
+        family: SpecimenFamily? = nil,
+        freeOnly: Bool = false,
+        proOnly: Bool = false
+    ) -> [ASMRSpecimen] {
+        if freeOnly && proOnly {
+            return []
+        }
+
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let tokens: [String]
+        if trimmed.isEmpty {
+            tokens = []
+        } else {
+            let normalized = normalizeSearchText(trimmed)
+            tokens = normalized.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        }
+
+        return specimens.filter { specimen in
+            if let family, specimen.family != family {
+                return false
+            }
+            if freeOnly && specimen.isFree == false {
+                return false
+            }
+            if proOnly && specimen.isFree {
+                return false
+            }
+            guard tokens.isEmpty == false else {
+                return true
+            }
+            let corpus = searchCorpusByID[specimen.id] ?? ""
+            for token in tokens {
+                if corpus.contains(token) == false {
+                    return false
+                }
+            }
+            return true
+        }
+    }
+
+    private static func normalizeSearchText(_ text: String) -> String {
+        text.folding(
+            options: [.caseInsensitive, .diacriticInsensitive],
+            locale: Locale(identifier: "en_US_POSIX")
+        )
+    }
+
+    private static func searchAliases(for specimenID: String) -> String {
+        switch specimenID {
+        case "frozen_grape": return "葡萄 提子 青提 阳光玫瑰"
+        case "crystal_ice_cube": return "冰块 方冰 老冰 冰"
+        case "candied_hawthorn": return "糖葫芦 山楂 糖衣"
+        case "raw_honeycomb": return "蜂蜜 蜂窝 蜂蜡"
+        case "matcha_choco_shell": return "巧克力 抹茶球 chocolate"
+        case "velvet_pressed_powder": return "散粉 彩妆粉饼 makeup"
+        case "creme_brulee_crust": return "布丁 烤布蕾 custard"
+        case "artisan_baguette": return "面包 法包 bread"
+        case "flaky_sea_salt": return "盐砖 粗盐 salt"
+        case "autumn_maple_leaf": return "树叶 落叶 红叶"
+        case "tactile_bubble_wrap": return "泡泡纸 泡泡膜 气垫膜"
+        case "kinetic_sand_brick": return "太空沙 彩沙 沙子"
+        case "frozen_strawberry": return "草莓 莓果"
+        case "frozen_blueberry_cluster": return "蓝莓 莓果"
+        case "frozen_passionfruit": return "百香果 冰沙"
+        case "arctic_icicle_prism": return "冰柱 冰锥 冰晶"
+        case "frozen_honey_jelly": return "蜂蜜冻 果冻"
+        case "kohakutou_crystal": return "水晶糖 和果子"
+        case "caramel_macaron": return "甜点 杏仁饼"
+        case "flaky_croissant": return "牛角包 羊角包 可颂面包"
+        case "dark_cacao_crunch": return "巧克力 黑巧克力 chocolate"
+        case "freeze_dried_mango": return "芒果干 冻干水果"
+        case "gym_chalk_block": return "粉笔 镁粉 体操粉"
+        case "eggshell_porcelain": return "陶瓷 瓷器 茶碗"
+        case "rose_quartz_geode": return "水晶 矿石 石英"
+        case "wet_terracotta_clay": return "黏土 粘土 陶泥"
+        case "lavender_artisan_soap": return "肥皂 香皂 手工皂"
+        case "chilled_cucumber": return "黄瓜 青瓜 蔬菜"
+        case "honeycrisp_apple": return "苹果 红苹果"
+        case "dried_lotus_pod": return "莲子 莲蓬"
+        case "roasted_macadamia": return "坚果 果壳 澳坚"
+        case "molten_wax_seal": return "蜡封 封蜡 印章"
+        case "crunchy_floam_slime": return "史莱姆 起泡胶 泥"
+        case "floral_dry_foam": return "花泥 海绵 绿洲泥"
+        default: return ""
+        }
     }
 
     /// Continuous Gregorian day count from 2020-01-01 UTC so any 34 consecutive calendar days cycle through all 34 specimens uniquely.
@@ -1091,6 +1213,54 @@ public enum NieNieCatalog: Sendable {
     public static func defaultChangelog() -> [NieNieChangelogEntry] {
         [
             NieNieChangelogEntry(
+                version: "1.92",
+                releaseDateISO: "2026-12-27",
+                headlineZH: "双耳声学 EQ 四档调校 · 无限连捏续杯与双语实时检索",
+                headlineEN: "4-Mode Binaural EQ Studio, Endless Combo Flow & Live Bilingual Search",
+                highlightsZH: [
+                    "新增 4 档实时音频线程双耳 EQ 预设：微距棚拍、贴耳耳语（强化 4–12 kHz 近耳空气感与双耳时间差）、极寒清脆（强化冰晶高频瞬态）与低频助眠（温暖 120–450 Hz 并柔化 9 kHz 以上高频）",
+                    "推出「无限连捏续杯」心流模式：碎裂慢动作结束后自动无缝续杯新标本，完整延续高达 999 连击的解压心流",
+                    "典藏库升级双语实时检索（支持中文日常词、英文与工具筛选），打开设置立即唤醒实时双耳频谱脉冲预览，并实现全工程 Swift 6 零警告构建"
+                ],
+                highlightsEN: [
+                    "Added 4 real-time audio-thread Binaural EQ presets: Macro Studio, Close Whisper (4–12 kHz air & wider ITD), Sub-Zero Crisp (sharpened crystal transients), and Deep Velvet (warm 120–450 Hz bass & >9 kHz sleep roll-off)",
+                    "Introduced Endless Auto-Refill Combo Flow: seamlessly respawns unbroken specimens after slow-motion shatter while carrying combo streaks up to 999x",
+                    "Added instant case- and diacritic-insensitive bilingual search across all 34 specimens, live Settings spectrogram pulse preview, and zero-warning Swift 6 StoreKit 2 concurrency"
+                ]
+            ),
+            NieNieChangelogEntry(
+                version: "1.72",
+                releaseDateISO: "2026-12-27",
+                headlineZH: "多面体晶裂碎片 · iPad 精雕侧栏与零截断顶栏胶囊",
+                headlineEN: "Faceted Polyhedral Shards, Sculpted iPad Soundboard & Zero-Truncation Pills",
+                highlightsZH: [
+                    "全面重构 3D 碎裂碎片为不规则多面体解理晶体，同时贴合外层脆壳与对比鲜明的湿润/晶莹内瓤 PBR 材质，彻底告别方片状碎片",
+                    "重构 iPad Pro 13 英寸声学侧栏为紧凑悬浮玻璃面板，新增材质物理 DNA 三维读数、2×2 双耳 EQ 快捷切换与无限续杯开关，消除底部大面积留白",
+                    "全面校验 34 件标本英文短名（全部 <= 12 字符）与中文短名（全部 <= 5 字符），iPhone 顶部胶囊再无省略号截断"
+                ],
+                highlightsEN: [
+                    "Replaced flat tile shatter pieces with procedural irregular faceted polyhedral shards textured with both outer shell and rich contrasting inner-flesh PBR materials",
+                    "Redesigned the iPad Pro 13-inch Studio Soundboard into a compact floating glass stack with Material DNA readouts, 2x2 Binaural EQ quick switcher, and Endless Flow control",
+                    "Audited all 34 specimen short names (<= 12 chars EN, <= 5 chars ZH) to eliminate top-pill ellipsis truncation across compact iPhone widths"
+                ]
+            ),
+            NieNieChangelogEntry(
+                version: "1.52",
+                releaseDateISO: "2026-12-27",
+                headlineZH: "实机像素审计光影重构 · 晶透冰块与雕塑级冻青提",
+                headlineEN: "Simulator Pixel Audit Photorealism Overhaul — Filmic HDR, Sculptural Grape & Crystal Ice",
+                highlightsZH: [
+                    "根据 Checkpoint CI #1 28 张实机截图审计，拉远微距影棚镜头并锁定电影级 HDR 曝光（暗夜 -0.35 / 浅色 -0.42），彻底根治冰霜、水晶冰块与浅色香皂的高光过曝",
+                    "重塑极寒冻青提为饱满翡翠果簇与稀疏闪耀冰霜微晶，重制透明手凿水晶冰块并内置随裂纹增亮的内部应力解理面与悬浮气泡",
+                    "精雕薰衣草手工皂凹槽卷屑与高对比气泡膜凹陷形变，全线 3D 工具比例与构图留白更具画廊质感"
+                ],
+                highlightsEN: [
+                    "Acted on Checkpoint CI #1 real Simulator pixel audit: pulled back the macro gallery camera and calibrated clip-free HDR exposure (-0.35 Dark / -0.42 Light) to eliminate highlight blowout",
+                    "Rebuilt Frosted Emerald Grape as a jewel-toned sculptural cluster with sparse rime crystals and Crystal Ice as a see-through beveled cube with internal stress cleavage planes and trapped air bubbles",
+                    "Sculpted concave lavender soap channels with translucent ribbon curls and crisp shadow-casting bubble wrap geometry with balanced gallery framing"
+                ]
+            ),
+            NieNieChangelogEntry(
                 version: "1.32",
                 releaseDateISO: "2026-12-27",
                 headlineZH: "初见 捏捏万物 · 34 件 3D 超拟真双耳解压 ASMR",
@@ -1106,6 +1276,22 @@ public enum NieNieCatalog: Sendable {
                     "6 bespoke physical tools — Pinch & Crush, Damascus Slice, Artisan Carve, Brass Tap, Walnut Roller, and Pop & Burst — with progressive crack fissures and slow-motion shatter",
                     "44.1 kHz stereo binaural procedural DSP (ITD + ILD + Ear-Proximity Shelf) driving 12 physical material acoustic models across 4 studio soundstages",
                     "Seamless background music coexistence, 3-tier thermal control, 16 tactile milestones, offline WidgetKit companion, zero ads, and zero tracking"
+                ]
+            ),
+            NieNieChangelogEntry(
+                version: "1.00",
+                releaseDateISO: "2026-12-27",
+                headlineZH: "视觉宪章与物理基础架构 · 双主题对比度与纯 UIKit 触感",
+                headlineEN: "Visual Constitution & Tactile Foundation — Dual-Theme WCAG & Pure UIKit Haptics",
+                highlightsZH: [
+                    "确立「暗夜黑曜 × 卡拉拉浅色工坊」双主题设计宪章，全部文字与按钮对比度经 W3C WCAG 2.1 数学校验达标（>= 4.5:1）",
+                    "搭建简体中文与英文全量双语本地化体系，并实现基于纯 UIKit 反馈引擎的 10 种低功耗多相触觉震动波形",
+                    "落地 3 档护温帧率治理（30fps 护温 / 60fps 均衡 / 4x MSAA 影棚）与零追踪、仅 CA92.1 本地存储的隐私架构"
+                ],
+                highlightsEN: [
+                    "Established the Studio Obsidian Dark x Carrara Atelier Light visual constitution with mathematically verified W3C WCAG 2.1 contrast ratios (>= 4.5:1 across all inks)",
+                    "Built complete bilingual Simplified Chinese & English localization alongside a 10-pattern pure UIKit tactile haptic feedback engine with Low Power Mode gating",
+                    "Engineered 3-tier thermal frame-rate governance (Eco 30fps / Balanced 60fps / Studio 4x AA) and a strict zero-tracking, CA92.1-only privacy foundation"
                 ]
             )
         ]

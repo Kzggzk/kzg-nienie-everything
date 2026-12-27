@@ -100,26 +100,61 @@ public struct SpecimenVaultSheet: View {
     @Environment(\.nienieLanguage) private var language
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    @State private var selectedFilter: VaultFilterSelection = .all
+    @State private var selectedFilter: VaultFilterSelection
+
+    public init(viewModel: NieNieViewModel) {
+        self._viewModel = ObservedObject(wrappedValue: viewModel)
+        self._selectedFilter = State(initialValue: Self.resolvedFilter(from: viewModel.initialVaultFilterRaw))
+    }
 
     private var isZH: Bool { language.isChinese }
+
+    private var trimmedQuery: String {
+        viewModel.vaultSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     private var filteredSpecimens: [ASMRSpecimen] {
         switch selectedFilter {
         case .all:
-            return NieNieCatalog.specimens
+            return NieNieCatalog.searchSpecimens(query: viewModel.vaultSearchQuery)
         case .free:
-            return NieNieCatalog.freeSpecimens
+            return NieNieCatalog.searchSpecimens(
+                query: viewModel.vaultSearchQuery,
+                freeOnly: true
+            )
         case .pro:
-            return NieNieCatalog.premiumSpecimens
+            return NieNieCatalog.searchSpecimens(
+                query: viewModel.vaultSearchQuery,
+                proOnly: true
+            )
         case .family(let family):
-            return NieNieCatalog.specimens(in: family)
+            return NieNieCatalog.searchSpecimens(
+                query: viewModel.vaultSearchQuery,
+                family: family
+            )
         }
     }
 
     private var gridColumns: [GridItem] {
         let count = horizontalSizeClass == .regular ? 3 : 2
         return Array(repeating: GridItem(.flexible(), spacing: 12), count: count)
+    }
+
+    private static func resolvedFilter(from raw: String) -> VaultFilterSelection {
+        let normalized = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        switch normalized {
+        case "free":
+            return .free
+        case "pro":
+            return .pro
+        case "all", "":
+            return .all
+        default:
+            if let family = SpecimenFamily.allCases.first(where: { $0.rawValue.lowercased() == normalized }) {
+                return .family(family)
+            }
+            return .all
+        }
     }
 
     public var body: some View {
@@ -129,8 +164,55 @@ public struct SpecimenVaultSheet: View {
             onClose: { viewModel.dismissSheet() }
         ) {
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 13) {
                     VaultHeaderCard(viewModel: viewModel)
+
+                    // Live Bilingual Search Bar
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(palette.inkMuted)
+
+                        TextField(
+                            NieNieL10n.Vault.searchPlaceholder(language),
+                            text: $viewModel.vaultSearchQuery
+                        )
+                        .font(NieNieTypography.body)
+                        .foregroundStyle(palette.inkPrimary)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled(true)
+                        .submitLabel(.search)
+                        .accessibilityIdentifier("vault.search.field")
+
+                        if trimmedQuery.isEmpty == false {
+                            Text(NieNieL10n.Vault.searchResultCount(filteredSpecimens.count, language))
+                                .nienieMeterReadout(size: .unit, color: palette.accentGoldText)
+
+                            Button {
+                                viewModel.vaultSearchQuery = ""
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(palette.inkMuted)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(NieNieL10n.Vault.clearSearch(language))
+                            .accessibilityIdentifier("vault.search.clear")
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 42)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(palette.surfaceElevated)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(
+                                trimmedQuery.isEmpty ? palette.hairline : palette.goldHairline,
+                                lineWidth: 0.85
+                            )
+                    )
 
                     VaultFilterChipStrip(
                         selectedFilter: $selectedFilter,
@@ -138,12 +220,41 @@ public struct SpecimenVaultSheet: View {
                         language: language
                     )
 
-                    LazyVGrid(columns: gridColumns, spacing: 12) {
-                        ForEach(filteredSpecimens) { specimen in
-                            SpecimenVaultGridCell(
-                                specimen: specimen,
-                                viewModel: viewModel
-                            )
+                    if filteredSpecimens.isEmpty {
+                        NieNieStudioCard(cornerRadius: 16, padding: 20) {
+                            VStack(spacing: 10) {
+                                Image(systemName: "magnifyingglass")
+                                    .font(.system(size: 24, weight: .medium))
+                                    .foregroundStyle(palette.inkMuted)
+                                Text(NieNieL10n.Vault.noSearchResults(language))
+                                    .font(NieNieTypography.caption)
+                                    .foregroundStyle(palette.inkSecondary)
+                                    .multilineTextAlignment(.center)
+                                Button {
+                                    viewModel.vaultSearchQuery = ""
+                                    selectedFilter = .all
+                                } label: {
+                                    Text(NieNieL10n.Vault.clearSearch(language))
+                                        .font(NieNieTypography.caption)
+                                        .fontWeight(.semibold)
+                                        .foregroundStyle(palette.accentGoldText)
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 7)
+                                        .background(Capsule().fill(palette.surfaceElevated))
+                                        .overlay(Capsule().strokeBorder(palette.goldHairline, lineWidth: 0.8))
+                                }
+                                .buttonStyle(NieNieGoldPillButtonStyle())
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    } else {
+                        LazyVGrid(columns: gridColumns, spacing: 12) {
+                            ForEach(filteredSpecimens) { specimen in
+                                SpecimenVaultGridCell(
+                                    specimen: specimen,
+                                    viewModel: viewModel
+                                )
+                            }
                         }
                     }
 
@@ -157,6 +268,9 @@ public struct SpecimenVaultSheet: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
             }
+        }
+        .onChange(of: viewModel.initialVaultFilterRaw) { _, nextRaw in
+            selectedFilter = Self.resolvedFilter(from: nextRaw)
         }
     }
 }
@@ -291,15 +405,28 @@ private struct VaultFilterChipStrip: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 7) {
-                chip(title: NieNieL10n.Vault.allFilter(language), filter: .all)
-                chip(title: NieNieL10n.Vault.freeFilter(language), filter: .free)
-                chip(title: NieNieL10n.Vault.proFilter(language), filter: .pro)
+                chip(
+                    title: NieNieL10n.Vault.allFilter(language),
+                    filter: .all,
+                    identifier: "vault.filter.all"
+                )
+                chip(
+                    title: NieNieL10n.Vault.freeFilter(language),
+                    filter: .free,
+                    identifier: "vault.filter.free"
+                )
+                chip(
+                    title: NieNieL10n.Vault.proFilter(language),
+                    filter: .pro,
+                    identifier: "vault.filter.pro"
+                )
 
                 ForEach(SpecimenFamily.allCases) { family in
                     chip(
                         title: family.shortTitle(isChinese: isZH),
                         systemImage: family.systemImage,
-                        filter: .family(family)
+                        filter: .family(family),
+                        identifier: "vault.filter.\(family.rawValue)"
                     )
                 }
             }
@@ -310,7 +437,8 @@ private struct VaultFilterChipStrip: View {
     private func chip(
         title: String,
         systemImage: String? = nil,
-        filter: VaultFilterSelection
+        filter: VaultFilterSelection,
+        identifier: String
     ) -> some View {
         let isSelected = selectedFilter == filter
         return Button {
@@ -342,6 +470,7 @@ private struct VaultFilterChipStrip: View {
             )
         }
         .buttonStyle(NieNieGoldPillButtonStyle())
+        .accessibilityIdentifier(identifier)
     }
 }
 
@@ -370,21 +499,68 @@ private struct SpecimenVaultGridCell: View {
                         .fill(
                             LinearGradient(
                                 colors: [
-                                    Color(nienieHex: specimen.primaryHex, alpha: palette.isDark ? 0.34 : 0.22),
+                                    Color(nienieHex: specimen.primaryHex, alpha: palette.isDark ? 0.36 : 0.24),
                                     Color(nienieHex: specimen.innerHex, alpha: palette.isDark ? 0.16 : 0.12)
                                 ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
                         )
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 68)
                         .overlay {
-                            NieNieSpecimenOrb(
-                                primaryHex: specimen.primaryHex,
-                                innerHex: specimen.innerHex,
-                                size: 42
+                            RadialGradient(
+                                colors: [
+                                    Color.white.opacity(palette.isDark ? 0.12 : 0.24),
+                                    Color.clear
+                                ],
+                                center: .topLeading,
+                                startRadius: 4,
+                                endRadius: 72
                             )
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 70)
+                        .overlay {
+                            ZStack(alignment: .bottomTrailing) {
+                                ZStack(alignment: .topLeading) {
+                                    NieNieSpecimenOrb(
+                                        primaryHex: specimen.primaryHex,
+                                        innerHex: specimen.innerHex,
+                                        size: 44
+                                    )
+                                    .shadow(
+                                        color: Color(nienieHex: specimen.primaryHex, alpha: 0.34),
+                                        radius: 6,
+                                        x: 0,
+                                        y: 3
+                                    )
+
+                                    Ellipse()
+                                        .fill(
+                                            LinearGradient(
+                                                colors: [
+                                                    Color.white.opacity(0.62),
+                                                    Color.white.opacity(0.0)
+                                                ],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            )
+                                        )
+                                        .frame(width: 17, height: 9)
+                                        .rotationEffect(.degrees(-28))
+                                        .offset(x: 7, y: 6)
+                                }
+
+                                Image(systemName: specimen.family.systemImage)
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(palette.inkPrimary)
+                                    .frame(width: 18, height: 18)
+                                    .background(Circle().fill(palette.card.opacity(0.92)))
+                                    .overlay(
+                                        Circle().strokeBorder(palette.goldHairline, lineWidth: 0.75)
+                                    )
+                                    .offset(x: 4, y: 3)
+                            }
                         }
                         .overlay(alignment: .topLeading) {
                             statusBadge
@@ -476,11 +652,12 @@ private struct SpecimenVaultGridCell: View {
                         Button {
                             viewModel.startTrialPreview(for: specimen)
                         } label: {
-                            Text(isZH ? "试捏5秒" : "5s Try")
+                            Text(NieNieL10n.Vault.tryFiveSeconds(language))
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(palette.frostCyanText)
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.8)
+                                .minimumScaleFactor(0.74)
+                                .padding(.horizontal, 4)
                                 .frame(maxWidth: .infinity, minHeight: 34)
                                 .background(Capsule().fill(palette.frostCyan.opacity(0.14)))
                                 .overlay(
@@ -893,6 +1070,8 @@ private struct SettingsBinauralMonitorCard: View {
     @Environment(\.nieniePalette) private var palette
     @Environment(\.nienieLanguage) private var language
 
+    private var isZH: Bool { language.isChinese }
+
     private var peakHzLabel: String {
         let hz = viewModel.spectrum.peakFrequencyHz
         guard hz.isFinite, hz > 1.0 else { return "—" }
@@ -939,6 +1118,69 @@ private struct SettingsBinauralMonitorCard: View {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(palette.meterWellSurface)
                 )
+
+                NieNieHairlineDivider()
+
+                // 4-Mode Binaural Acoustic EQ Preset Selector
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack {
+                        Text(NieNieL10n.Acoustics.eqSectionTitle(language))
+                            .font(NieNieTypography.microLabel)
+                            .foregroundStyle(palette.inkMuted)
+                        Spacer()
+                        Text(isZH ? viewModel.eqPreset.titleZH : viewModel.eqPreset.titleEN)
+                            .font(NieNieTypography.microLabel)
+                            .foregroundStyle(palette.accentGoldText)
+                    }
+
+                    LazyVGrid(
+                        columns: [
+                            GridItem(.flexible(), spacing: 8),
+                            GridItem(.flexible(), spacing: 8)
+                        ],
+                        spacing: 8
+                    ) {
+                        ForEach(BinauralEQPreset.allCases) { preset in
+                            let isSelected = viewModel.eqPreset == preset
+                            Button {
+                                viewModel.setEQPreset(preset)
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: preset.systemImage)
+                                        .font(.system(size: 12, weight: .semibold))
+                                    Text(isZH ? preset.titleZH : preset.titleEN)
+                                        .font(NieNieTypography.caption)
+                                        .fontWeight(.semibold)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.82)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 38)
+                                .padding(.horizontal, 10)
+                                .foregroundStyle(
+                                    isSelected ? palette.accentGoldInk : palette.inkPrimary
+                                )
+                                .background(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(isSelected ? palette.accentGold : palette.surfaceElevated)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .strokeBorder(
+                                            isSelected ? palette.accentGold : palette.hairline,
+                                            lineWidth: 0.8
+                                        )
+                                )
+                            }
+                            .buttonStyle(NieNieGoldPillButtonStyle())
+                            .accessibilityIdentifier("settings.eq.\(preset.rawValue)")
+                        }
+                    }
+
+                    Text(isZH ? viewModel.eqPreset.subtitleZH : viewModel.eqPreset.subtitleEN)
+                        .font(NieNieTypography.caption)
+                        .foregroundStyle(palette.inkSecondary)
+                        .lineLimit(2)
+                }
 
                 NieNieGoldPill(
                     language.isChinese ? "试听双耳脉冲" : "Preview Binaural Pulse",
@@ -1099,6 +1341,26 @@ private struct SettingsAudioTactileTogglesCard: View {
                 }
                 .tint(palette.accentGold)
                 .accessibilityIdentifier("settings.slowmo.toggle")
+
+                NieNieHairlineDivider()
+
+                Toggle(
+                    isOn: Binding(
+                        get: { viewModel.endlessFlowEnabled },
+                        set: { viewModel.setEndlessFlowEnabled($0) }
+                    )
+                ) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(NieNieL10n.Settings.endlessFlowToggle(language))
+                            .font(NieNieTypography.bodyMedium)
+                            .foregroundStyle(palette.inkPrimary)
+                        Text(NieNieL10n.Settings.endlessFlowDetail(language))
+                            .font(NieNieTypography.caption)
+                            .foregroundStyle(palette.inkSecondary)
+                    }
+                }
+                .tint(palette.accentGold)
+                .accessibilityIdentifier("settings.endless.toggle")
 
                 NieNieHairlineDivider()
 
@@ -1295,7 +1557,7 @@ private struct SettingsLinksAndDataCard: View {
                             .font(NieNieTypography.bodyMedium)
                             .foregroundStyle(palette.inkPrimary)
                         Spacer()
-                        Text("v\(viewModel.changelog.first?.version ?? "1.32")")
+                        Text("v\(viewModel.changelog.first?.version ?? "1.92")")
                             .nienieMeterReadout(size: .secondary, color: palette.inkMuted)
                         Image(systemName: "chevron.right")
                             .font(.system(size: 12, weight: .semibold))

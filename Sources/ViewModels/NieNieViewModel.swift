@@ -85,6 +85,10 @@ public final class NieNieViewModel: ObservableObject {
     @Published public var language: NieNieLanguage
     @Published public var themeMode: NieNieThemeMode
     @Published public var audioSettings: NieNieAudioSettings
+    @Published public var eqPreset: BinauralEQPreset
+    @Published public var endlessFlowEnabled: Bool
+    @Published public var vaultSearchQuery: String
+    @Published public var initialVaultFilterRaw: String
     @Published public var hapticsEnabled: Bool
     @Published public var slowMoOnShatter: Bool
     @Published public var showSpectrogram: Bool
@@ -122,6 +126,7 @@ public final class NieNieViewModel: ObservableObject {
     private let sheetSettleTaskBox = ViewModelTaskBox()
     private let toastTaskBox = ViewModelTaskBox()
     private let binauralPreviewTaskBox = ViewModelTaskBox()
+    private let endlessFlowTaskBox = ViewModelTaskBox()
     private let thermalObserverBox = ThermalObserverBox()
 
     private var isSheetHostMounted: Bool = false
@@ -172,6 +177,10 @@ public final class NieNieViewModel: ObservableObject {
         self.language = loadedPrefs.language
         self.themeMode = loadedPrefs.themeMode
         self.audioSettings = loadedAudio
+        self.eqPreset = .standardMacro
+        self.endlessFlowEnabled = false
+        self.vaultSearchQuery = ""
+        self.initialVaultFilterRaw = "all"
         self.hapticsEnabled = loadedPrefs.hapticsEnabled
         self.slowMoOnShatter = loadedPrefs.slowMoOnShatter
         self.showSpectrogram = loadedPrefs.showSpectrogram
@@ -228,6 +237,7 @@ public final class NieNieViewModel: ObservableObject {
         sheetSettleTaskBox.cancel()
         toastTaskBox.cancel()
         binauralPreviewTaskBox.cancel()
+        endlessFlowTaskBox.cancel()
         thermalObserverBox.remove()
     }
 
@@ -424,6 +434,7 @@ public final class NieNieViewModel: ObservableObject {
         case .background:
             isInteracting = false
             isScenePaused = true
+            endlessFlowTaskBox.cancel()
             stopLoop()
             audioEngine.stopContinuousFriction()
             audioEngine.pauseForBackground()
@@ -451,6 +462,8 @@ public final class NieNieViewModel: ObservableObject {
                 shouldSeedHistory = true
             } else if arg == "--uitest-unlock-all" {
                 shouldUnlockAll = true
+            } else if arg == "--uitest-endless" {
+                endlessFlowEnabled = true
             } else if arg.hasPrefix("--uitest-lang=") {
                 let value = String(arg.dropFirst("--uitest-lang=".count)).lowercased()
                 if value == "zh" || value == "zh-hans" || value == "zh_cn" {
@@ -475,6 +488,19 @@ public final class NieNieViewModel: ObservableObject {
                 if let parsedStudio = StudioEnvironment(rawValue: value) {
                     studio = parsedStudio
                     audioEngine.setStudio(parsedStudio)
+                }
+            } else if arg.hasPrefix("--uitest-eq=") {
+                let value = String(arg.dropFirst("--uitest-eq=".count))
+                if let parsedEQ = BinauralEQPreset(rawValue: value)
+                    ?? BinauralEQPreset.allCases.first(where: { $0.rawValue.lowercased() == value.lowercased() }) {
+                    eqPreset = parsedEQ
+                    audioEngine.setEQPreset(parsedEQ)
+                }
+            } else if arg.hasPrefix("--uitest-vault-filter=") {
+                let value = String(arg.dropFirst("--uitest-vault-filter=".count)).lowercased()
+                if value == "all" || value == "free" || value == "pro"
+                    || SpecimenFamily.allCases.contains(where: { $0.rawValue.lowercased() == value }) {
+                    initialVaultFilterRaw = value
                 }
             } else if arg.hasPrefix("--uitest-specimen=") {
                 requestedSpecimenID = String(arg.dropFirst("--uitest-specimen=".count))
@@ -580,12 +606,18 @@ public final class NieNieViewModel: ObservableObject {
            activeSheet == nil,
            let pending = pendingSheetAfterMountOrDismiss {
             pendingSheetAfterMountOrDismiss = nil
+            if pending == .audioGraphicsSettings {
+                triggerSettingsDemoSpectrogram()
+            }
             activeSheet = pending
             triggerLazyStoreLoadIfNeeded(for: pending)
         }
     }
 
     public func presentSheet(_ sheet: ActiveNieNieSheet) {
+        if sheet == .audioGraphicsSettings {
+            triggerSettingsDemoSpectrogram()
+        }
         triggerLazyStoreLoadIfNeeded(for: sheet)
 
         if activeSheet == sheet {
@@ -644,6 +676,9 @@ public final class NieNieViewModel: ObservableObject {
                self.activeSheet == nil,
                let queued = self.pendingSheetAfterMountOrDismiss {
                 self.pendingSheetAfterMountOrDismiss = nil
+                if queued == .audioGraphicsSettings {
+                    self.triggerSettingsDemoSpectrogram()
+                }
                 self.activeSheet = queued
                 self.triggerLazyStoreLoadIfNeeded(for: queued)
             }
@@ -671,6 +706,7 @@ public final class NieNieViewModel: ObservableObject {
             return
         }
 
+        endlessFlowTaskBox.cancel()
         isInteracting = false
         audioEngine.stopContinuousFriction()
         selectedSpecimen = specimen
@@ -693,6 +729,7 @@ public final class NieNieViewModel: ObservableObject {
             return
         }
 
+        endlessFlowTaskBox.cancel()
         isInteracting = false
         audioEngine.stopContinuousFriction()
         selectedSpecimen = specimen
@@ -987,7 +1024,11 @@ public final class NieNieViewModel: ObservableObject {
         }
 
         if session.isDestroyed {
-            resetCurrentSpecimen()
+            if endlessFlowEnabled {
+                resetWithComboCarry()
+            } else {
+                resetCurrentSpecimen()
+            }
             return
         }
 
@@ -1055,6 +1096,7 @@ public final class NieNieViewModel: ObservableObject {
     }
 
     public func resetCurrentSpecimen() {
+        endlessFlowTaskBox.cancel()
         isInteracting = false
         audioEngine.stopContinuousFriction()
 
@@ -1076,6 +1118,34 @@ public final class NieNieViewModel: ObservableObject {
                 trialSecondsRemaining: nil
             )
         }
+
+        hasCommittedCurrentSession = false
+        hasSeededUITestProgress = false
+        hasSeededUITestSpectrum = false
+        playSelectionHapticIfAllowed()
+    }
+
+    /// Respawns a fresh unbroken specimen while carrying the active combo chain forward for Endless Flow mode.
+    public func resetWithComboCarry() {
+        endlessFlowTaskBox.cancel()
+        isInteracting = false
+        audioEngine.stopContinuousFriction()
+
+        if isSpecimenUnlocked(selectedSpecimen) == false, session.isTrialExpired {
+            presentPaywall(for: selectedSpecimen)
+            return
+        }
+
+        let carriedCombo = max(0, session.comboCount)
+        var continuation = TactilePhysicsEngine.freshContinuationState(
+            for: selectedSpecimen,
+            tool: activeTool,
+            carryingCombo: carriedCombo
+        )
+        if isSpecimenUnlocked(selectedSpecimen) == false {
+            continuation.trialSecondsRemaining = session.trialSecondsRemaining
+        }
+        session = continuation
 
         hasCommittedCurrentSession = false
         hasSeededUITestProgress = false
@@ -1362,6 +1432,41 @@ public final class NieNieViewModel: ObservableObject {
         persistPreferencesIfAllowed()
     }
 
+    public func setEQPreset(_ preset: BinauralEQPreset) {
+        eqPreset = preset
+        audioEngine.setEQPreset(preset)
+        playSelectionHapticIfAllowed()
+
+        if audioSettings.muted == false {
+            let demoPan = abs(session.lastFingerX) > 0.05 ? session.lastFingerX : -0.18
+            audioEngine.triggerDemoSpectrogramPulse(
+                profile: selectedSpecimen.acousticProfile,
+                pan: demoPan
+            )
+            let liveSnapshot = audioEngine.currentSpectrumSnapshot()
+            let hasEnergy = liveSnapshot.leftLevel > 0.01
+                || liveSnapshot.rightLevel > 0.01
+                || liveSnapshot.bands.contains(where: { $0 > 0.01 })
+            if hasEnergy {
+                spectrum = liveSnapshot
+            } else {
+                spectrum = makeSyntheticSpectrum(
+                    for: selectedSpecimen.acousticProfile,
+                    intensity: 0.76,
+                    pan: demoPan
+                )
+            }
+        }
+    }
+
+    public func setEndlessFlowEnabled(_ enabled: Bool) {
+        endlessFlowEnabled = enabled
+        if enabled == false {
+            endlessFlowTaskBox.cancel()
+        }
+        playSelectionHapticIfAllowed()
+    }
+
     public func previewBinauralPulse() {
         ensureAudioReadyForInteraction()
         let specimen = selectedSpecimen
@@ -1382,7 +1487,12 @@ public final class NieNieViewModel: ObservableObject {
         )
         if audioSettings.muted == false, audioEngine.isRunning == false {
             hasSeededUITestSpectrum = false
-            spectrum = makeSyntheticSpectrum(for: specimen.acousticProfile, intensity: 0.80, pan: -0.88)
+            audioEngine.triggerDemoSpectrogramPulse(profile: specimen.acousticProfile, pan: -0.88)
+            let liveSnapshot = audioEngine.currentSpectrumSnapshot()
+            let hasEnergy = liveSnapshot.leftLevel > 0.01 || liveSnapshot.rightLevel > 0.01
+            spectrum = hasEnergy
+                ? liveSnapshot
+                : makeSyntheticSpectrum(for: specimen.acousticProfile, intensity: 0.80, pan: -0.88)
         }
         if hapticsEnabled, isUITesting == false {
             NieNieHapticsEngine.shared.playCrackSnap(hardness: specimen.hardness)
@@ -1406,11 +1516,19 @@ public final class NieNieViewModel: ObservableObject {
                 wetness: self.selectedSpecimen.wetness
             )
             if self.audioSettings.muted == false, self.audioEngine.isRunning == false {
-                self.spectrum = self.makeSyntheticSpectrum(
-                    for: self.selectedSpecimen.acousticProfile,
-                    intensity: 0.84,
+                self.audioEngine.triggerDemoSpectrogramPulse(
+                    profile: self.selectedSpecimen.acousticProfile,
                     pan: 0.88
                 )
+                let liveSnapshot = self.audioEngine.currentSpectrumSnapshot()
+                let hasEnergy = liveSnapshot.leftLevel > 0.01 || liveSnapshot.rightLevel > 0.01
+                self.spectrum = hasEnergy
+                    ? liveSnapshot
+                    : self.makeSyntheticSpectrum(
+                        for: self.selectedSpecimen.acousticProfile,
+                        intensity: 0.84,
+                        pan: 0.88
+                    )
             }
             if self.hapticsEnabled, self.isUITesting == false {
                 NieNieHapticsEngine.shared.playBrassTap(hardness: self.selectedSpecimen.hardness)
@@ -1420,6 +1538,7 @@ public final class NieNieViewModel: ObservableObject {
     }
 
     public func resetAllProgress(preservePurchases: Bool = true) {
+        endlessFlowTaskBox.cancel()
         isInteracting = false
         audioEngine.stopContinuousFriction()
 
@@ -1557,6 +1676,53 @@ public final class NieNieViewModel: ObservableObject {
                 session.slowMoRemainingSeconds = 0.0
             }
             commitCompletedSessionIfNeeded()
+            if endlessFlowEnabled {
+                scheduleEndlessFlowContinuation()
+            }
+        }
+    }
+
+    private func scheduleEndlessFlowContinuation() {
+        let task = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 1_400_000_000)
+            guard Task.isCancelled == false, let self else { return }
+            guard self.endlessFlowEnabled,
+                  self.session.isDestroyed,
+                  self.isScenePaused == false,
+                  self.activeSheet == nil else {
+                return
+            }
+            self.resetWithComboCarry()
+            self.showToast(NieNieL10n.HUD.endlessAutoRefillToast(self.session.comboCount, self.language))
+        }
+        endlessFlowTaskBox.replace(with: task)
+    }
+
+    private func triggerSettingsDemoSpectrogram() {
+        guard audioSettings.muted == false else {
+            spectrum = ASMRSpectrumSnapshot(isMuted: true)
+            return
+        }
+        let demoPan = abs(session.lastFingerX) > 0.05 ? session.lastFingerX : -0.22
+        audioEngine.triggerDemoSpectrogramPulse(
+            profile: selectedSpecimen.acousticProfile,
+            pan: demoPan
+        )
+        let liveSnapshot = audioEngine.currentSpectrumSnapshot()
+        let hasEnergy = liveSnapshot.leftLevel > 0.01
+            || liveSnapshot.rightLevel > 0.01
+            || liveSnapshot.bands.contains(where: { $0 > 0.01 })
+        if hasEnergy {
+            spectrum = liveSnapshot
+        } else {
+            spectrum = makeSyntheticSpectrum(
+                for: selectedSpecimen.acousticProfile,
+                intensity: 0.78,
+                pan: demoPan
+            )
+        }
+        if isUITesting {
+            hasSeededUITestSpectrum = true
         }
     }
 
@@ -2097,7 +2263,18 @@ public final class NieNieViewModel: ObservableObject {
             let envelope = exp(-0.5 * d * d)
             let harmonicRipple = 0.78 + 0.22 * sin(Double(idx) * 1.35 + safeIntensity * 4.0)
             let proximityLift = (idx >= 14) ? (1.0 + audioSettings.earProximityBoost * 0.22) : 1.0
-            let raw = safeIntensity * envelope * harmonicRipple * proximityLift * audioSettings.asmrVolume
+            let eqTilt: Double
+            switch eqPreset {
+            case .standardMacro:
+                eqTilt = 1.0
+            case .ultraCloseWhisper:
+                eqTilt = (idx >= 14) ? 1.20 : (idx <= 5 ? 0.90 : 1.02)
+            case .subZeroCrisp:
+                eqTilt = (idx >= 16) ? 1.26 : (idx <= 6 ? 0.86 : 1.04)
+            case .deepRelaxBass:
+                eqTilt = (idx <= 7) ? 1.30 : (idx >= 18 ? 0.65 : 0.96)
+            }
+            let raw = safeIntensity * envelope * harmonicRipple * proximityLift * eqTilt * audioSettings.asmrVolume
             bands[idx] = TactilePhysicsEngine.clamped(raw, min: 0.04, max: 1.0, fallback: 0.0)
         }
 
@@ -2115,18 +2292,31 @@ public final class NieNieViewModel: ObservableObject {
             max: 1.0
         )
 
+        let shapedPeakHz: Double
+        switch eqPreset {
+        case .standardMacro:
+            shapedPeakHz = peakHz
+        case .ultraCloseWhisper:
+            shapedPeakHz = peakHz * 1.08
+        case .subZeroCrisp:
+            shapedPeakHz = peakHz * 1.14
+        case .deepRelaxBass:
+            shapedPeakHz = max(180.0, peakHz * 0.72)
+        }
+
         return ASMRSpectrumSnapshot(
             bands: bands,
             leftLevel: leftLevel,
             rightLevel: rightLevel,
-            peakFrequencyHz: peakHz,
+            peakFrequencyHz: shapedPeakHz,
             activePan: effectivePan,
             isMuted: false
         )
     }
 
     private func decaySyntheticSpectrum(dt: Double) {
-        let factor = exp(-dt * 6.5)
+        let decayRate: Double = (activeSheet == .audioGraphicsSettings) ? 1.8 : 6.5
+        let factor = exp(-dt * decayRate)
         let decayedBands = spectrum.bands.map { val -> Double in
             let next = val * factor
             return next < 0.008 ? 0.0 : next

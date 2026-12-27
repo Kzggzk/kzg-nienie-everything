@@ -317,6 +317,17 @@ public enum NieNieL10n: Sendable {
               "Space Fresh · 1-6 Tools · ⌘1-4 Studio · ⌘V Vault · ⌘M Mute",
               lang)
         }
+
+        public static func endlessShort(_ lang: NieNieLanguage) -> String {
+            t("∞ 连捏续杯", "∞ Endless Flow", lang)
+        }
+
+        public static func endlessAutoRefillToast(_ combo: Int, _ lang: NieNieLanguage) -> String {
+            let safeCombo = max(0, combo)
+            return lang.isChinese
+                ? "∞ 自动续杯 · ×\(safeCombo) 连击延续"
+                : "∞ Auto-Refill · ×\(safeCombo) Combo Kept"
+        }
     }
 
     // MARK: Vault (34-Specimen Collection)
@@ -329,6 +340,21 @@ public enum NieNieL10n: Sendable {
         public static func searchPlaceholder(_ lang: NieNieLanguage) -> String {
             t("搜索冰冻葡萄、冰块、肥皂、花泥…", "Search grape, ice, soap, foam…", lang)
         }
+        public static func clearSearch(_ lang: NieNieLanguage) -> String {
+            t("清除", "Clear", lang)
+        }
+        public static func searchResultCount(_ count: Int, _ lang: NieNieLanguage) -> String {
+            let safeCount = max(0, count)
+            return lang.isChinese ? "匹配 \(safeCount) 件标本" : "\(safeCount) matching"
+        }
+        public static func noSearchResults(_ lang: NieNieLanguage) -> String {
+            t("未找到匹配的标本，试试搜索「葡萄」「冰」「肥皂」「花泥」",
+              "No matching specimens. Try \"grape\", \"ice\", \"soap\", or \"foam\".",
+              lang)
+        }
+        public static func materialDNA(_ lang: NieNieLanguage) -> String {
+            t("材质物理 DNA", "Material DNA", lang)
+        }
         public static func allFilter(_ lang: NieNieLanguage) -> String { t("全部 34", "All 34", lang) }
         public static func freeFilter(_ lang: NieNieLanguage) -> String { t("免费 12", "Free 12", lang) }
         public static func proFilter(_ lang: NieNieLanguage) -> String { t("尊享 22", "Pro 22", lang) }
@@ -337,7 +363,7 @@ public enum NieNieL10n: Sendable {
         public static func freeBadge(_ lang: NieNieLanguage) -> String { t("免费", "Free", lang) }
         public static func ownedBadge(_ lang: NieNieLanguage) -> String { t("已拥有", "Owned", lang) }
         public static func proBadge(_ lang: NieNieLanguage) -> String { t("尊享", "Pro", lang) }
-        public static func tryFiveSeconds(_ lang: NieNieLanguage) -> String { t("试捏 5 秒", "5s Preview", lang) }
+        public static func tryFiveSeconds(_ lang: NieNieLanguage) -> String { t("试捏 5 秒", "5s Free Try", lang) }
         public static func selectSpecimen(_ lang: NieNieLanguage) -> String { t("放上台面", "Place on Stage", lang) }
         public static func unlockNow(_ lang: NieNieLanguage) -> String { t("立即解锁", "Unlock", lang) }
         public static func hardness(_ lang: NieNieLanguage) -> String { t("硬度", "Hardness", lang) }
@@ -478,6 +504,35 @@ public enum NieNieL10n: Sendable {
             default: return t("双耳拟音", "Binaural Foley", lang)
             }
         }
+
+        public static func eqSectionTitle(_ lang: NieNieLanguage) -> String {
+            t("双耳声学 EQ", "Binaural EQ", lang)
+        }
+
+        public static func eqPresetTitle(for rawValue: String, _ lang: NieNieLanguage) -> String {
+            switch rawValue {
+            case "standardMacro": return t("微距棚拍", "Macro Studio", lang)
+            case "ultraCloseWhisper": return t("贴耳耳语", "Close Whisper", lang)
+            case "subZeroCrisp": return t("极寒清脆", "Sub-Zero Crisp", lang)
+            case "deepRelaxBass": return t("低频助眠", "Deep Velvet", lang)
+            default: return t("微距棚拍", "Macro Studio", lang)
+            }
+        }
+
+        public static func eqPresetSubtitle(for rawValue: String, _ lang: NieNieLanguage) -> String {
+            switch rawValue {
+            case "standardMacro":
+                return t("均衡棚拍参考曲线 · 忠实还原材质本音", "Balanced studio reference · true material fidelity", lang)
+            case "ultraCloseWhisper":
+                return t("增强 4–12kHz 贴耳气声 · 拓宽双耳声场", "Lifts 4–12kHz ear-proximity air · wider stereo ITD", lang)
+            case "subZeroCrisp":
+                return t("锐化高频瞬态与冰晶谐振 · 脆响更透亮", "Sharpens crystal transients & high-Q resonances", lang)
+            case "deepRelaxBass":
+                return t("丰润 120–450Hz 低频暖度 · 柔化高频助眠", "Warms 120–450Hz velvet lows · gentle sleep roll-off", lang)
+            default:
+                return t("均衡棚拍参考曲线 · 忠实还原材质本音", "Balanced studio reference · true material fidelity", lang)
+            }
+        }
     }
 
     // MARK: Settings & Thermal Governance
@@ -500,6 +555,10 @@ public enum NieNieL10n: Sendable {
         public static func hapticsDetail(_ lang: NieNieLanguage) -> String { t("纯系统触觉引擎，低电量模式自动礼让", "Pure UIKit haptics · yields in Low Power Mode", lang) }
         public static func slowMoToggle(_ lang: NieNieLanguage) -> String { t("碎裂瞬间慢动作", "Shatter Slow-Mo", lang) }
         public static func slowMoDetail(_ lang: NieNieLanguage) -> String { t("击穿瞬间放慢晶体飞溅轨迹", "Brief cinematic slow-motion on shatter", lang) }
+        public static func endlessFlowToggle(_ lang: NieNieLanguage) -> String { t("∞ 连捏续杯模式", "Endless Combo Flow", lang) }
+        public static func endlessFlowDetail(_ lang: NieNieLanguage) -> String {
+            t("碎裂后自动续杯全新标本，连击数无缝延续", "Auto-refills a fresh specimen after shatter, keeping your combo alive", lang)
+        }
         public static func spectrogramToggle(_ lang: NieNieLanguage) -> String { t("显示实时声谱条", "Live Spectrogram", lang) }
         public static func spectrogramDetail(_ lang: NieNieLanguage) -> String { t("在舞台底部展示 24 频段双耳频谱", "Show 24-band binaural strip on stage", lang) }
         public static func keyboardSection(_ lang: NieNieLanguage) -> String { t("外接键盘快捷键", "Keyboard Shortcuts", lang) }

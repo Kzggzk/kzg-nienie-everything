@@ -8,97 +8,88 @@
 
 | Mega-Wave | Iterations | Version & Build | Scope | Status | Verification Evidence |
 | :--- | :---: | :---: | :--- | :---: | :--- |
-| **Wave 1A** | `R001–R008` | `v1.01–v1.08` | Visual Constitution (`DESIGN.md`), 192-Step `ROADMAP.md`, `EVOLUTION_LOG.md`, Dual-Theme `NieNieTheme.swift`, Bilingual `NieNieLocalization.swift`, Pure UIKit `NieNieHapticsEngine.swift`, Playable Stereo Binaural Web Audio Prototype (`NieNie_Live_Preview.html`) | **Delivered** | Programmatic W3C WCAG 2.1 contrast audit (`>= 4.5:1` all text inks, `>= 15.9:1` primary inks), strict Swift 6 concurrency clean, zero banned APIs, `node --check` PASS on extracted prototype JS |
-| **Wave 1B** | `R009–R032` | `v1.09–v1.32` (Build `32`) | Shared 34-Specimen Catalog & 6-Tool Fracture Physics, 44.1 kHz Stereo Binaural DSP, Procedural PBR + 5-Bucket Crack Fissures, Full-Bleed SceneKit Stage, StoreKit 2 (`22 × \$0.99` + `\$4.99` Vault), App Shell + Widget + Icon + Metadata + **Checkpoint CI #1** | **In Progress (Wave 1 Swarm)** | Parallel Wave 1 buildout targeting Checkpoint CI #1 (`macos-15` Xcode 26.3 + iPhone 16 Pro & iPad Pro 13" M4 Pixel Audit #1) |
-| **Wave 2** | `R033–R072` | `v1.33–v1.72` (Build `72`) | 3D Photorealism Overhaul, Bespoke 34-Specimen Procedural Geometry, Animated 3D Tools & Ribbon Curls, Crumb Accumulation + **Checkpoint CI #2** | **Planned** | Driven directly by Real Simulator Pixel Audit #1 findings |
-| **Wave 3** | `R073–R112` | `v1.73–v2.12` (Build `112`) | Binaural Acoustics 2.0 (HRTF Ear-Proximity Shelf, Studio Early Reflections, Friction Granular DSP), Dual-Finger Pinch Physics, `0.25x` Slow-Mo Shatter Camera + **Checkpoint CI #3** | **Planned** | Deterministic offline DSP stereo/spectral unit tests + Pixel Audit #3 |
-| **Wave 4** | `R113–R152` | `v2.13–v2.52` (Build `152`) | iPad Pro 13" Soundboard 2.0, WidgetKit 2.0 Home & Lock Screen Gauges, Session Monograph 2.0 (`1080×1350` PNG + Markdown), 16 Achievements & Routines | **Planned** | WidgetKit isolation & `< 4 KB` budget tests + Monograph pixel-variance tests |
-| **Wave 5** | `R153–R192` | `v2.53–v2.92` (Build `192`) | StoreKit 2 Hardening, Red-Team WCAG/Thermal/Fuzz Soak (`1,000`-tick), Accessibility Polish + **Final Checkpoint CI #4 & Signed `.ipa`** | **Planned** | Full `macos-15` Xcode 26.3 green run, Pixel Audit #4, `codesign --verify --deep --strict`, `CA92.1` clean |
+| **Wave 1** | `R001–R032` | `v1.01–v1.32` (Build `32`) | Visual Constitution (`DESIGN.md`), Dual-Theme & Bilingual System, Pure UIKit Haptics, Web Audio Prototype, 34-Specimen Catalog & 6-Tool Fracture Physics, 44.1 kHz Stereo Binaural DSP, Procedural PBR, Full-Bleed SceneKit Stage, StoreKit 2 (`22 × \$0.99` + `\$4.99` Vault), App Shell + Widget + Icon + Metadata + **Checkpoint CI #1** | **Delivered & CI #1 PASSED** | **Real GitHub Actions `macos-15` Xcode 26.3 Run `52147140592`** (Commit `bcbd8762`, `16m37s`): **`175/175` PASS** (`161/161` unit + `7/7` iPhone 16 Pro UI + `7/7` iPad Pro 13" M4 UI), `0` compiler errors, `1` Swift 6 StoreKit warning, **`28` real Simulator PNGs** pixel-audited |
+| **Wave 2+3** | `R033–R092` | `v1.33–v1.92` (Build `92`) | **100% CI #1 Pixel & Warning Remediation**: Pulled-Back Studio Macro Camera (`2.65/2.75`), Filmic HDR Exposure (`-0.35/-0.42`) & Grounded 14-Style / 4-Studio PBR Overhaul, `makeSpecimenInnerMaterial`, Pure-Swift Faceted Polyhedral Shards, 4-Mode `BinauralEQPreset` + Live Settings Spectrogram Pulse, Bilingual 34-Specimen Search, Zero-Truncation `<= 12`-Char EN / `<= 5`-Char ZH Pills, Endless Combo Flow (`freshContinuationState`), Zero-Warning `@MainActor @Sendable` StoreKit 2, Content-Hugging iPad Soundboard + **Checkpoint CI #2** | **Delivered (Staged for CI #2)** | `verify_project.py` (`0` failures), **`211` deterministic XCTests** (`50` new Wave 3 tests + all `161` existing tests green), **`8` multi-device XCUITests (`32` real Simulator PNGs)**, targeting `0` compiler errors & `0` Swift 6 warnings on `macos-15` Xcode 26.3 |
+| **Wave 4** | `R093–R142` | `v1.93–v2.42` (Build `142`) | Dual-Finger Pinch Physics, Tap-Coordinate Crack Origin, `0.25x` Slow-Mo Orbital Rack-Focus Camera, iPad 13" Panning Radar & Playlist Tray, WidgetKit 2.0 Lock Screen Gauges, Session Monograph 2.0 Radar Plots + **Checkpoint CI #3** | **Planned** | Remote Xcode 26.3 CI + WidgetKit/Monograph regression matrix + Pixel Audit #3 |
+| **Wave 5** | `R143–R192` | `v2.43–v2.92` (Build `192`) | StoreKit 2 Edge-Case Hardening, Red-Team WCAG/Thermal/1,000-Tick Fuzz Soak, VoiceOver & Dynamic Type Polish + **Final Checkpoint CI #4 & Signed `.ipa`** | **Planned** | Full `macos-15` Xcode 26.3 green run, Pixel Audit #4, `codesign --verify --deep --strict`, `CA92.1` clean |
 
 ---
 
-## Mega-Wave 1 Detailed Iteration Entries (`R001` – `R032`)
+## Real Checkpoint CI #1 Audit Record (`v1.32` · Build `32` · 2026-12-27)
 
-### Track A — Design Architecture, Haptics & Playable Binaural Live Prototype (`R001–R008` · Delivered 2026-12-27)
+### Build Progression on Real `macos-15` Xcode 26.3 (`Build 17C529`, `iPhoneSimulator26.2.sdk`, `SWIFT_STRICT_CONCURRENCY=complete`)
 
-- **`R001` (`v1.01`) — Visual Constitution (`DESIGN.md`) [Delivered]**:
-  - Authored complete 7-section "Obsidian & Frosted Crystal ASMR Studio" specification defining `Studio Obsidian Dark` (`#0E0D10` / `#18161C` / `#232029` / `#F4F1EA` / `#D8A85C` / `#78C7D4` / `#D96857` / `#68B88E`) × `Carrara Atelier Light` (`#F6F3ED` / `#FFFDF9` / `#ECE6DC` / `#191614` / `#9F6E24` / `#2A7B8C` / `#B54B3A` / `#3D7A5A`).
-  - Programmatically verified every sRGB contrast pair via Python W3C relative luminance calculation (`17.18:1` / `16.26:1` primary ink on canvas; `6.80:1` / `6.19:1` muted ink; `10.91:1` / `6.23:1` gold text; `11.76:1` / `6.41:1` frost cyan text; `10.02:1` / `6.60:1` mint jade text).
-  - Codified 88% full-bleed 3D stage framing, iPhone `375–430pt` & iPad Pro 13" Studio Soundboard layouts, 3-tier thermal/FPS governance (`.eco30` / `.balanced60` / `.studioAA`), UIKit multi-phase haptics matrix, and explicit anti-slop bans.
-- **`R002` (`v1.02`) — 192-Iteration RSI Blueprint (`ROADMAP.md` & `EVOLUTION_LOG.md`) [Delivered]**:
-  - Mapped all 192 Material-Only RSI steps (`v1.00` → `v2.92`) across 5 mega-waves with 4 explicit remote Xcode 26.3 CI + Simulator visual pixel-audit checkpoints.
-- **`R003` (`v1.03`) — Dual-Theme Token & Typography Core (`Sources/DesignSystem/NieNieTheme.swift`) [Delivered]**:
-  - Implemented `Color.init(nienieHex:alpha:)` with `UInt32` finite alpha clamping, `NieNieThemeMode` (`.system`, `.light`, `.dark`), `NieNiePalette` (`.studioObsidian`, `.carraraAtelier`, `forColorScheme(_:)`, `resolved(mode:systemScheme:)`), `EnvironmentValues.nieniePalette`, `View.nienieTheme(mode:systemScheme:)`, `View.nieniePalette(_:)`, 3-voice `NieNieTypography`, and calibrated `NieNieSpring` curves.
-- **`R004` (`v1.04`) — Floating Glass & Tactile Chrome Primitives (`Sources/DesignSystem/NieNieTheme.swift`) [Delivered]**:
-  - Implemented `NieNieGlassCard`, `.nienieGlassCard(cornerRadius:highlighted:)`, `NieNieGoldPill` (`.primary`, `.secondary`, `.subtle`, `>= 44pt` touch target floor), `NieNieHairlineDivider`, `NieNieCategoryBadge`, and `NieNiePaperCard` — 100% Swift 6 `Sendable` clean with zero force unwraps or deprecated APIs.
-- **`R005` (`v1.05`) — Complete Bilingual Localization Catalog (`Sources/DesignSystem/NieNieLocalization.swift`) [Delivered]**:
-  - Implemented `NieNieLanguage` (`.zhHans`, `.en`, `displayName`, `toggleBadgeTitle`, `toggled`, `locale`, `systemDefault`), `EnvironmentValues.nienieLanguage`, `View.nienieLanguage(_:)`, and `NieNieL10n` across all 12 namespaces (`Brand`, `Tools`, `Families`, `Studios`, `HUD`, `Vault`, `IAP`, `Acoustics`, `Settings`, `Achievements`, `Export`, `Changelog`) with crisp non-truncating English and Chinese copy.
-- **`R006` (`v1.06`) — Pure UIKit Multi-Phase Haptics Engine (`Sources/Services/NieNieHapticsEngine.swift`) [Delivered]**:
-  - Implemented `@MainActor public final class NieNieHapticsEngine` using strictly UIKit feedback generators (`UIImpactFeedbackGenerator`, `UISelectionFeedbackGenerator`, `UINotificationFeedbackGenerator`) with foreground + Low Power Mode gating, finite-value clamping, per-event cooldown throttling, and all 10 tactile patterns (`playStressTick`, `playCrackSnap`, `playShatterBurst`, `playKnifeSliceGrain`, `playCarveCurlTick`, `playBrassTap`, `playRollerRumbleTick`, `playBubblePop`, `playUnlockChime`, `playSelection`).
-- **`R007` (`v1.07`) — Stereo Binaural Web Audio Synthesizer (`NieNie_Live_Preview.html`) [Delivered]**:
-  - Engineered a zero-asset real-time Web Audio API binaural synthesizer using `StereoPannerNode` (cursor-X tracked left/right ear panning), micro-delay Haas ITD staging, ear-proximity high-shelf EQ, and live 24-band FFT `AnalyserNode` spectrogram covering all 12 physical `AcousticProfile` synthesis recipes.
-- **`R008` (`v1.08`) — Playable 6-Tool & 34-Specimen Live Interactive Prototype (`NieNie_Live_Preview.html`) [Delivered]**:
-  - Built playable interactive 3D-styled canvas supporting all 6 tactile tools (`捏碎 / 切片 / 刻刀 / 敲裂 / 滚压 / 爆破`), tumbling 3D-shaded shards/curls/frost dust, 4 studio backdrops, full 34-specimen Vault drawer (`12 Free + 22 \$0.99 Pro` with working 5-second live free preview), Studio Obsidian Dark / Carrara Atelier Light toggle, ZH/EN toggle, `DESIGN.md` token inspector, and `node --check` verification.
+1. **Run `52142593908`** (Commit `518f4619`): Caught 1 Swift type-checker timeout in `Shared/Engine/TactilePhysicsEngine.swift:799` (`computeTingleScore` 4-term `max()` sum) and 1 benign XcodeGen note (`knownRegions`). Fixed immediately by splitting terms into explicit `let` bindings and pruning `knownRegions` from `project.yml`.
+2. **Run `52144362541`** (Commit `6ce1a43a`): `NieNieWidget.appex` + 17/18 app Swift files compiled with `0` warnings; caught 1 remaining strict type mismatch in `Sources/Audio/BinauralASMREngine.swift:1668` (`let dustBoost: Float` annotation). Fixed immediately.
+3. **Run `52147140592`** (Commit `bcbd87624c4d18cc96b303ef618e2b1dd102af18`, Duration `16m37s`, **ALL GREEN**):
+   - **Static Gate (`verify_project.py`)**: `9/9 PASS`, `0` failures.
+   - **Unit Tests (`NieNieTests` on iPhone 16 Pro)**: **`161/161` PASSED**, `0` failures (`55.901s`).
+   - **iPhone UI Tests (`NieNieUITests` on iPhone 16 Pro)**: **`7/7` PASSED**, `0` failures (`196.013s`, `14` PNGs at `1206×2622`).
+   - **iPad UI Tests (`NieNieUITests` on iPad Pro 13-inch M4)**: **`7/7` PASSED**, `0` failures (`249.738s`, `14` PNGs at `2064×2752`).
+   - **Total Automated Verification**: **`175/175` PASS**, `0` compiler errors, `28` real Simulator PNGs downloaded & visually inspected.
 
----
+### Concrete Pixel-Audit #1 & Compiler Findings (6 Actionable Defects Remediated in Wave 3 `R033–R092`)
 
-### Track B — Core Models, 34-Specimen Catalog & Fracture Physics (`R009–R016` · Wave 1 Swarm)
-
-- **`R009` (`v1.09`) — Foundation-Only Core Enums (`Shared/Models/NieNieModels.swift`) [In Progress]**:
-  - Define `SpecimenFamily` (6), `TactileTool` (6), `AcousticProfile` (12), `SpecimenGeometryKind` (34), `StudioEnvironment` (4), and `GraphicsQualityTier` (3) with zero UIKit/SwiftUI/SceneKit imports for clean WidgetKit compilation.
-- **`R010` (`v1.10`) — Session, Entitlement & Achievement Schemas (`Shared/Models/NieNieModels.swift`) [In Progress]**:
-  - Define `ASMRSpecimen`, `TactileSessionState`, `TactileImpulseEvent`, `CompletedCrushRecord`, `NieNieAudioSettings`, `NieNiePreferences`, `NieNieVaultEntitlements`, `NieNieAchievement` (16 milestones), `NieNieChangelogEntry`, and `< 4 KB` `NieNieWidgetSnapshot`.
-- **`R011` (`v1.11`) — 12 Free Flagship Specimens (`Shared/Data/NieNieCatalog.swift`) [In Progress]**:
-  - Author physical hardness/brittleness/wetness profiles, color palettes, tool compatibility, and bilingual ASMR descriptors for all 12 permanently free specimens (`frozen_grape` through `kinetic_sand_brick`).
-- **`R012` (`v1.12`) — 22 Pro `\$0.99` Specimens & Daily Determinism (`Shared/Data/NieNieCatalog.swift`) [In Progress]**:
-  - Author all 22 `com.kzg.nienie.item.<id>` premium specimens, `com.kzg.nienie.vault.all` (`\$4.99`), entitlement helpers, and continuous Gregorian epoch daily-featured cycling across all 34 items.
-- **`R013` (`v1.13`) — Pinch-to-Shatter & Damascus Slice Physics (`Shared/Engine/TactilePhysicsEngine.swift`) [In Progress]**:
-  - Implement finite-guarded `applyPinchForce` (hardness-modulated stress curve, micro/major fissure impulses, slow-mo shatter trigger) and progressive `applyKnifeSlice`.
-- **`R014` (`v1.14`) — Carve, Tap, Roller & Pop Physics (`Shared/Engine/TactilePhysicsEngine.swift`) [In Progress]**:
-  - Implement `applyCarvingStroke`, `applyBrassTap`, `applyRollerSweep`, and stereo-column `applyCellPop` with bounded `<= 36` cell mask.
-- **`R015` (`v1.15`) — Frame Loop, 5s Trial Timer & Tingle Scoring (`Shared/Engine/TactilePhysicsEngine.swift`) [In Progress]**:
-  - Implement `stepFrame` (slow-mo decay, elastic relaxation, 5.0s Pro tactile preview countdown) and deterministic `computeTingleScore` (`0...100`).
-- **`R016` (`v1.16`) — Atomic Privacy-Clean Persistence (`Shared/Persistence/NieNiePersistence.swift`) [In Progress]**:
-  - Implement zero-cold-write atomic JSON storage (`500`-record cap, `CA92.1` only) for session history, preferences, audio settings, vault entitlements, achievements, and widget snapshots.
+| # | Defect Category | Exact Evidence from Run `52147140592` | Root Cause | Wave 3 Material Fix (`v1.92`) |
+| :-: | :--- | :--- | :--- | :--- |
+| **1** | **3D Camera Framing** | `iphone_01`, `iphone_03`, `iphone_05`, `iphone_06` | Macro camera zoomed too tight; Frozen Grape, Crystal Ice Cube, Lavender Soap, and Bubble Wrap clipped edge-to-edge off iPhone bounds. | Pulled default macro camera back (`distance = 2.65` iPhone / `2.75`, `33°` pitch, `38°` FOV) and normalized hero widths to `0.62–0.85` units so specimen + 3D tool + tray bevel + Satisfaction Jar breathe cleanly. |
+| **2** | **PBR & HDR White Blowout** | `iphone_01`, `iphone_03`, `iphone_04`, `iphone_05`, `iphone_06`, `ipad_01`–`ipad_06` | Opaque outer `frostCoat` turned Frozen Grape into a white snowball; Crystal Ice looked solid opaque white; Light Mode Lavender Soap & Carrara Marble bleached near `#FFFFFF`; Raw Honeycomb clipped neon lemon-yellow; Bubble Wrap looked like a flat white mat on dark velvet. | Tightened filmic HDR (`exposureOffset = -0.35` Dark / `-0.42` Light, `bloomIntensity = 0.05`, `bloomThreshold = 1.45`, lower IBL & studio lumens); re-grounded all 14 `SpecimenSurfaceStyle`s & 4 studio slabs (4-grape jewel emerald cluster + 18 sparse micro-frost dots; true `0.36`-transparency beveled glacier ice with internal cleavage planes & 28 bubbles; deep roasted beeswax/amber honey; rich Provence violet marbled soap; smoky blue polymer domes; grey-veined `#C4C0B8` Carrara marble; warm `#9A7048` Hinoki). |
+| **3** | **Boxy Shatter Shards & Particles** | `iphone_02`, `ipad_02` | Shatter fragments rendered as flat rectangular mahjong-tile boxes paired with oversized blurry white snow-blob spheres. | Built pure-Swift `makeFacetedShardGeometry(seed:size:)` octahedral/pyramidal polyhedral shards dual-textured with outer shell + new `ProceduralASMRTextures.makeSpecimenInnerMaterial(for:quality:)`, and shrank micro-frost/droplet particles to crisp `0.025–0.055` scales. |
+| **4** | **Empty iPad Sidebar Bottom Void** | `ipad_01`, `ipad_04` | `iPadStudioSidebar` stretched to `maxHeight: .infinity`, leaving an empty dark void across the bottom half of the trailing rail on iPad Pro 13". | Converted `iPadStudioSidebar` to a sleek content-hugging `.topTrailing` floating glass stack enriched with a 3-bar Material Physical DNA card (Hardness / Brittleness / Wetness), 2×2 Binaural EQ Quick Switcher, and Endless Combo Flow toggle. |
+| **5** | **Top Pill Text Ellipsis** | `iphone_04` | `"Raw Honeycomb"` (`13` chars) clipped to `"Raw Honey..."` inside the top specimen selector pill on iPhone 16 Pro. | Shortened all 34 specimens to strict `shortNameEN.count <= 12` (`"Raw Honeycomb"` → `"Honeycomb"`, etc.) and `shortNameZH.count <= 5`, enforced by new deterministic XCTests across all 34 items. |
+| **6** | **Swift 6 Concurrency Warning** | `NieNieStoreManager.swift:67` | Passing non-`Sendable` `onVerifiedEntitlement` closure from `@MainActor` into `Task.detached` triggered 1 Swift 6 data-race warning. | Upgraded `startTransactionListener` callback to `@MainActor @Sendable (String) -> Void` with safe actor hopping — targeting **`0` compiler warnings** across all 4 targets. |
 
 ---
 
-### Track C — Stereo Binaural DSP & Procedural PBR Materials (`R017–R024` · Wave 1 Swarm)
+## Mega-Wave 1 Delivered Entries (`R001` – `R032` · `v1.01` → `v1.32`)
 
-- **`R017` (`v1.17`) — Lock-Free 44.1 kHz Stereo DSP Host (`Sources/Audio/BinauralASMREngine.swift`) [In Progress]**:
-  - Build `AVAudioEngine` + stereo `AVAudioSourceNode` with `os_unfair_lock_trylock` lock-free state swap, inline fixed-capacity voice bank, headless Simulator sample-rate guard, and `.ambient` music coexistence.
-- **`R018` (`v1.18`) — True ITD + ILD + Ear-Proximity Spatializer (`Sources/Audio/BinauralASMREngine.swift`) [In Progress]**:
-  - Implement constant-power stereo panning, sub-millisecond interaural time delay (`<= 24` samples), and `3.5–11 kHz` ear-proximity high-shelf presence boost.
-- **`R019` (`v1.19`) — 12 Physical Acoustic Material Models (`Sources/Audio/BinauralASMREngine.swift`) [In Progress]**:
-  - Synthesize bespoke procedural transient + resonant models for all 12 `AcousticProfile` material classes (frost, fruit, sugar, honeycomb, chalk, bakery, soap, sand, botanical, floral foam, bubble wrap, porcelain/quartz).
-- **`R020` (`v1.20`) — Studio Room Atmospheres, Live Spectrogram & Offline Verifier (`Sources/Audio/BinauralASMREngine.swift`) [In Progress]**:
-  - Add 4 subtle room-tone beds, continuous friction synthesis (`updateContinuousFriction`), 24-band `ASMRSpectrumSnapshot`, and deterministic `renderOfflineFrames` unit test hook.
-- **`R021` (`v1.21`) — sRGB-Tagged Procedural PBR Engine (`Sources/Scene3D/ProceduralASMRTextures.swift`) [In Progress]**:
-  - Implement grounded procedural diffuse (`CGColorSpace.sRGB`), linear normal (`0.08...0.32` intensity), and linear roughness maps inside an `OSAllocatedUnfairLock` bounded `<= 16`-set LRU cache (`< 42 MB`).
-- **`R022` (`v1.22`) — Studio Slab & Tool PBR Materials (`Sources/Scene3D/ProceduralASMRTextures.swift`) [In Progress]**:
-  - Generate procedural textures for all 4 tactile studio surfaces (`midnightSlate`, `kyotoHinoki`, `carraraMarble`, `velvetBooth`) and 3 tool finishes (`damascusSteel`, `antiqueBrass`, `oiledWalnut`).
-- **`R023` (`v1.23`) — 14 Specimen Shaders & 5-Bucket Live Crack Maps (`Sources/Scene3D/ProceduralASMRTextures.swift`) [In Progress]**:
-  - Implement `makeSpecimenMaterial(for:crackIntensity:quality:)` painting quantized `0...4` frost/fracture fissures directly onto 3D specimens prior to shatter.
-- **`R024` (`v1.24`) — Full-Bleed SceneKit 3D Studio Stage (`Sources/Scene3D/NieNieSceneController.swift`) [Queued Wave 2 Integration]**:
-  - Assemble HDR-calibrated SceneKit 3D viewport, finger ray-to-pan mapping, procedural specimen meshes, and tumbling shard/curl/dust particle pools governed by `GraphicsQualityTier`.
+- **`R001–R008` (`v1.01–v1.08`) — Design Constitution, Haptics & Live Prototype [Delivered]**: Authored `DESIGN.md` ("Obsidian & Frosted Crystal ASMR Studio", programmatic W3C WCAG 2.1 contrast `>= 4.5:1` / `>= 15.9:1` primary), `ROADMAP.md`, `EVOLUTION_LOG.md`, `NieNieTheme.swift`, `NieNieLocalization.swift` (12 bilingual namespaces), pure-UIKit `NieNieHapticsEngine.swift` (10 tactile patterns, zero `CoreHaptics`), and playable Web Audio `NieNie_Live_Preview.html`.
+- **`R009–R016` (`v1.09–v1.16`) — Core Models, 34-Specimen Catalog, 6-Tool Physics & Persistence [Delivered]**: Built Foundation-only `NieNieModels.swift`, 34-specimen `NieNieCatalog.swift` (`12` Free + `22` `\$0.99` Pro + `\$4.99` Vault Pass, continuous Gregorian daily determinism), 6-tool `TactilePhysicsEngine.swift`, and atomic zero-cold-write `NieNiePersistence.swift` (`500`-record cap, `< 4 KB` widget snapshot, `CA92.1` only).
+- **`R017–R024` (`v1.17–v1.24`) — 44.1 kHz Stereo Binaural DSP, Procedural PBR & SceneKit Stage [Delivered]**: Built lock-free `BinauralASMREngine.swift` (ITD + ILD + Ear-Proximity Shelf, 12 acoustic profiles, 4 studio ambiences, 24-band spectrum, deterministic `renderOfflineFrames`), `ProceduralASMRTextures.swift` (sRGB diffuse / linear normal & roughness, 14 styles, 5 crack buckets, `<= 16`-entry / `< 42 MB` LRU cache), and `NieNieSceneController.swift` / `NieNieSceneView.swift`.
+- **`R025–R032` (`v1.25–v1.32`, Build `32`) — StoreKit 2, App Shell, Icon, Metadata & Checkpoint CI #1 [Delivered & Verified]**: Shipped `project.yml`, `NieNieStoreKit.storekit` (23 Non-Consumable SKUs), `NieNieStoreManager.swift`, `NieNieViewModel.swift`, `ContentView.swift`, `NieNieOverlaySheets.swift`, `NieNieCardRenderer.swift` (`1080×1350` PNG + Markdown), `NieNieWidget`, opaque RGB `1024×1024` `AppIcon-1024.png`, bilingual `metadata/`, `verify_project.py`, `ios-ci.yml`, `161` unit tests, and `7` multi-device UI tests — verified **175/175 PASS** in Run `52147140592`.
 
 ---
 
-### Track D — StoreKit 2, App Shell, Icon, Metadata & Checkpoint CI #1 (`R025–R032` · Wave 1 Swarm)
+## Mega-Wave 2 & 3 Detailed Material Entries (`R033` – `R092` · `v1.33` → `v1.92` · Build `92`)
 
-- **`R025` (`v1.25`) — XcodeGen, StoreKit 2 Catalog & Privacy Manifest (`project.yml`, `NieNieStoreKit.storekit`, `PrivacyInfo.xcprivacy`) [In Progress]**:
-  - Configure 4 universal targets (`NieNieEverything`, `NieNieWidget`, `NieNieTests`, `NieNieUITests`), Swift 6 strict concurrency, 23 StoreKit 2 SKUs (`22 × \$0.99` + `1 × \$4.99`), and `CA92.1` privacy manifests.
-- **`R026` (`v1.26`) — StoreKit 2 Entitlement & 5s Trial Manager (`Sources/Services/NieNieStoreManager.swift`) [Queued Wave 2 Integration]**:
-  - Wire live StoreKit 2 `Product.products(for:)`, verified purchase/restore flows, and 5-second free tactile preview gating for locked Pro specimens.
-- **`R027` (`v1.27`) — Reactive Studio ViewModel (`Sources/ViewModels/NieNieViewModel.swift`) [Queued Wave 2 Integration]**:
-  - Orchestrate 6-tool gestures, physics impulses, binaural DSP, UIKit haptics, 3D scene cracks/shards, persistence, achievements, and keyboard shortcuts.
-- **`R028` (`v1.28`) — Full-Bleed iPhone HUD, iPad 13" Soundboard & 34-Specimen Vault (`Sources/Views/`) [Queued Wave 2 Integration]**:
-  - Build `ContentView`, 6-tool dock, 24-band live spectrogram well, iPad Pro 13" Studio Soundboard sidebar, and filterable 34-specimen Vault drawer.
-- **`R029` (`v1.29`) — Acoustics Drawer, Settings, Monograph Card & WidgetKit (`Sources/Views/`, `Widget/`) [Queued Wave 2 Integration]**:
-  - Ship binaural acoustics mixer, 3-tier thermal settings, 16 achievements, `1080×1350` Monograph export PNG, and isolated `NieNieWidget`.
-- **`R030` (`v1.30`) — Museum-Grade `1024×1024` App Icon & Bilingual Storefront (`Resources/Assets.xcassets`, `metadata/`) [In Progress]**:
-  - Generate opaque RGB `1024×1024` frosted grape + crystal ice cube icon on `#0E0D10` and author Apple-limit-verified `en-US` and `zh-Hans` metadata, privacy policy, and support docs.
-- **`R031` (`v1.31`) — CI Workflow, Verification Gate & Automated Suites (`.github/workflows/ios-ci.yml`, `scripts/verify_project.py`, `Tests/`) [In Progress]**:
-  - Ship `macos-15` Xcode 26.3 CI workflow, static guard verifier (`verify_project.py`), deterministic unit test suite, and multi-device iPhone 16 Pro / iPad Pro 13" M4 screenshot UI tests.
-- **`R032` (`v1.32` · Build `32`) — Checkpoint CI #1 & Real Simulator Pixel Audit #1 [Gate Pending Wave 1 Completion]**:
-  - Trigger first full `macos-15` Xcode 26.3 CI run, audit every rendered Simulator PNG across Dark/Light, ZH/EN, iPhone/iPad, and feed concrete pixel findings directly into Mega-Wave 2 (`R033–R072`).
+### Track E — Photorealistic PBR Materials & Inner-Flesh Shaders (`R033–R042` · Delivered 2026-12-27)
+- **`R033–R036` (`v1.33–v1.36`) — Grounded 14-Style Specimen Albedos (`Sources/Scene3D/ProceduralASMRTextures.swift`) [Delivered]**:
+  - Overhauled `.frostedFruit` (deep jewel emerald/ruby/indigo with `14–22%` localized crisp micro-frost stipples and waxy `0.22–0.38` roughness), `.crystalIce` (see-through dark-glacier `#2C5A6E` at `transparency = 0.36`, `roughness = 0.04`, `fresnelExponent = 3.2`, `writesToDepthBuffer = false`, dual-edge Voronoi internal cleavage lightning), `.honeycombWax` (roasted golden beeswax `#A86512` + dark glossy amber honey recesses `#5E2906`), `.artisanSoap` (saturated Provence violet `#6B4B96`–`#4E3275` marbled swirls), and `.glossyPolymer` (smoky cool blue translucent bubble domes at `transparency = 0.62`, `roughness = 0.09`).
+- **`R037–R039` (`v1.37–v1.39`) — Grounded 4-Studio Surface Calibration (`Sources/Scene3D/ProceduralASMRTextures.swift`) [Delivered]**:
+  - Grounded `.carraraMarble` (`#C4C0B8` base with `#7C7872` / `#5F5C58` organic grey mineral veins, zero `#FFFFFF` blowout), `.kyotoHinoki` (`#9A7048`–`#7B5432` warm cypress planks, zero neon-yellow glare), `.midnightSlate` (honed `#1C1E23`–`#121418`), and `.velvetBooth` (plush matte `#1B1820`–`#141118`).
+- **`R040–R042` (`v1.40–v1.42`) — Dual-Tone Voronoi Fissures & Inner-Flesh Material Helper (`Sources/Scene3D/ProceduralASMRTextures.swift`) [Delivered]**:
+  - Upgraded `crackBucket 1...4` overlays with dark interior shadow + crisp specular highlight bevels for unmistakable crack legibility at macro studio distance.
+  - Added `ProceduralASMRTextures.makeSpecimenInnerMaterial(for:quality:)` driving wet juicy/crystalline interior shard faces while keeping the `OSAllocatedUnfairLock` LRU cache strictly bounded (`<= 16` entries, `< 42 MB`).
+
+### Track F — 3D Studio Framing, Filmic HDR, Faceted Polyhedral Shards & Tool Rigging (`R043–R054` · Delivered 2026-12-27)
+- **`R043–R045` (`v1.43–v1.45`) — Gallery Macro Camera Framing (`Sources/Scene3D/NieNieSceneController.swift`, `NieNieSceneView.swift`) [Delivered]**:
+  - Pulled default studio camera back to `distance = 2.65` (iPhone) / `2.75` (`pitch = 33°`, `fieldOfView = 38°`) and bounded every hero specimen width cleanly within `0.62–0.85` world units so specimen, 3D tool, studio tray bevel, and Satisfaction Jar compose without edge clipping.
+- **`R046–R048` (`v1.46–v1.48`) — Clip-Free Filmic HDR & Lighting Rig (`Sources/Scene3D/NieNieSceneController.swift`) [Delivered]**:
+  - Tuned `wantsHDR = true`, `wantsExposureAdaptation = false`, `exposureOffset = -0.35` (Dark) / `-0.42` (Light), `bloomIntensity = 0.05`, `bloomThreshold = 1.45`, reduced `lightingEnvironment.intensity` (`0.24` Dark / `0.30` Light), and balanced ambient/key/fill/rim lumens across all 4 studios × 2 themes.
+- **`R049–R051` (`v1.49–v1.51`) — Bespoke Hero Geometry Remediation (`Sources/Scene3D/NieNieSceneController.swift`) [Delivered]**:
+  - Replaced `.frostedGrape` white frost coat with a 4-grape emerald Shine Muscat cluster + woody stem + 18 sparse translucent micro-frost crystals; rebuilt `.crystalCube` as beveled translucent cocktail ice (`chamferRadius = 0.045`) with 2 angled internal stress planes + 28 suspended sparkling bubbles; sculpted concave carving channels & spiral curls on `.soapBar`; framed 5×5 shadowed hemispherical domes on `.bubbleSheet`.
+- **`R052–R054` (`v1.52–v1.54`) — Faceted Polyhedral Shards & Crisp Micro-Particles (`Sources/Scene3D/NieNieSceneController.swift`) [Delivered]**:
+  - Built pure-Swift `makeFacetedShardGeometry(seed:size:)` octahedral/pyramidal flat-shaded cleavage shards textured with both outer shell and `makeSpecimenInnerMaterial`, tightened frost/mist particle size (`0.025–0.055`), and framed Damascus Knife / Carving Blade / Brass Spoon / Walnut Roller cleanly inside viewport bounds.
+
+### Track G — Binaural Acoustic EQ Studio, Endless Combo Flow & Bilingual Search (`R055–R076` · Delivered 2026-12-27)
+- **`R055–R066` (`v1.55–v1.66`) — 4-Mode `BinauralEQPreset` & Live Demo Spectrogram (`Sources/Audio/BinauralASMREngine.swift`) [Delivered]**:
+  - Added `BinauralEQPreset` (`.standardMacro`, `.ultraCloseWhisper`, `.subZeroCrisp`, `.deepRelaxBass`) with bilingual metadata, `currentEQPreset`, and lock-free real-time audio-thread EQ shaping in `setEQPreset(_:)`.
+  - Added `triggerDemoSpectrogramPulse(profile:pan:)` populating non-zero binaural L/R levels and 24-band spectrum both live (when opening Settings / Preview) and deterministically offline in tests.
+- **`R067–R073` (`v1.67–v1.73`) — Zero-Truncation Catalog, Bilingual Search & Changelog (`Shared/Data/NieNieCatalog.swift`) [Delivered]**:
+  - Audited all 34 specimens so EVERY `shortNameEN.count <= 12` and `shortNameZH.count <= 5`, permanently resolving `"Raw Honey..."` top-pill truncation.
+  - Implemented `NieNieCatalog.searchSpecimens(query:family:freeOnly:proOnly:)` across ZH/EN names, subtitles, ASMR notes, and primary tools; expanded `defaultChangelog()` newest-first across `1.92`, `1.72`, `1.52`, `1.32`, and `1.00`.
+- **`R074–R076` (`v1.74–v1.76`) — Endless Flow Combo Chain Helper (`Shared/Engine/TactilePhysicsEngine.swift`) [Delivered]**:
+  - Added `TactilePhysicsEngine.freshContinuationState(for:tool:carryingCombo:)` preserving `comboCount` cleanly clamped to `0...999` while resetting stress, fracture, cracks, slices, curls, and popped cells.
+
+### Track H — Zero-Warning StoreKit 2, iPad Soundboard, Vault Search & Wave 3 Test Suite (`R077–R092` · Delivered 2026-12-27)
+- **`R077–R079` (`v1.77–v1.79`) — Swift 6 Concurrency-Clean StoreKit 2 (`Sources/Services/NieNieStoreManager.swift`) [Delivered]**:
+  - Converted `startTransactionListener(onVerifiedEntitlement:)` to `@MainActor @Sendable (String) -> Void` with safe actor hopping, eliminating the sole compiler warning from CI #1 Run `52147140592`.
+- **`R080–R083` (`v1.80–v1.83`) — ViewModel Wave 3 Orchestration (`Sources/ViewModels/NieNieViewModel.swift`) [Delivered]**:
+  - Added `eqPreset`, `endlessFlowEnabled`, `vaultSearchQuery`, `initialVaultFilterRaw`, `setEQPreset(_:)`, `setEndlessFlowEnabled(_:)`, `resetWithComboCarry()`, live spectrogram pulse on `presentSheet(.audioGraphicsSettings)`, and `--uitest-eq=` / `--uitest-vault-filter=pro` launch argument routing.
+- **`R084–R086` (`v1.84–v1.86`) — Content-Hugging iPad Soundboard, Vault Search & Settings EQ (`Sources/Views/ContentView.swift`, `NieNieOverlaySheets.swift`, `NieNieLocalization.swift`) [Delivered]**:
+  - Replaced full-height empty-bottom iPad sidebar with a content-hugging `.topTrailing` floating glass Soundboard featuring Material Physical DNA 3-bar readout, 2×2 Binaural EQ Quick Switcher, and Endless Combo Flow toggle.
+  - Added live bilingual Vault search (`vault.search.field`), Pro 22 tab launch filter support, Settings 4-mode Binaural EQ selector (`settings.eq.*`), and Endless Auto-Refill toggle (`settings.endless.toggle`) with complete bilingual localization.
+- **`R087–R092` (`v1.87–v1.92` · Build `92`) — Versioning, Expanded 211-Test Unit Suite & 32-PNG Multi-Device UI Suite (`project.yml`, `Tests/`) [Delivered — Staged for Checkpoint CI #2]**:
+  - Bumped `project.yml` to `MARKETING_VERSION: "1.92"` and `CURRENT_PROJECT_VERSION: "92"`.
+  - Expanded `Tests/NieNieTests/NieNieTests.swift` from `161` to **`211` deterministic XCTests** (`+50` Wave 3 tests) covering strict `shortNameEN <= 12` / `shortNameZH <= 5`, bilingual `searchSpecimens`, all 4 `BinauralEQPreset` offline DSP modes + `triggerDemoSpectrogramPulse`, `freshContinuationState` (`0...999` clamp), `makeSpecimenInnerMaterial` across all 34 specimens within LRU caps, ViewModel Wave 3 flows + `--uitest-vault-filter=pro` / `--uitest-eq=subZeroCrisp`, faceted shard geometry (`36` vertices), and newest-first `1.92 → 1.00` changelog.
+  - Expanded `Tests/NieNieUITests/NieNieUITests.swift` to **8 multi-device UI tests (`16` PNGs/device = `32` real Simulator PNGs)** adding `test08_FloralFoamRollerAndProVaultGrid` (`15_floral_foam_roller_dark_zh` + `16_vault_pro_22_grid_zh`).

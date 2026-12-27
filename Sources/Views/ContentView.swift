@@ -46,7 +46,7 @@ public struct ContentView: View {
             VStack(spacing: 10) {
                 NieNieTopStudioBar(viewModel: viewModel)
 
-                HStack(alignment: .bottom, spacing: 16) {
+                HStack(alignment: .top, spacing: 16) {
                     // Main Stage Column (Open Hero Center + Bottom Tactile Console)
                     VStack(spacing: 10) {
                         if viewModel.isInTrialPreview {
@@ -77,11 +77,14 @@ public struct ContentView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    // iPad Pro 13" M4 Floating 288pt Studio Soundboard Sidebar
+                    // iPad Pro 13" M4 Floating 288pt Studio Soundboard Sidebar (Top-Trailing Content-Hugging)
                     if isRegularWidth {
-                        NieNieIPadSoundboardSidebar(viewModel: viewModel)
-                            .frame(width: 288)
-                            .transition(.opacity.combined(with: .move(edge: .trailing)))
+                        VStack(alignment: .trailing, spacing: 0) {
+                            NieNieIPadSoundboardSidebar(viewModel: viewModel)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(width: 288)
+                        .transition(.opacity.combined(with: .move(edge: .trailing)))
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -174,20 +177,22 @@ private struct NieNieTopStudioBar: View {
             Button {
                 viewModel.presentSheet(.specimenVault)
             } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     NieNieSpecimenOrb(
                         primaryHex: specimen.primaryHex,
                         innerHex: specimen.innerHex,
-                        size: 20
+                        size: 19
                     )
 
                     Text(specimen.shortName(isChinese: isZH))
                         .font(NieNieTypography.hudPill)
                         .foregroundStyle(palette.inkPrimary)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.80)
+                        .minimumScaleFactor(0.85)
+                        .layoutPriority(1)
 
                     specimenStatusChip
+                        .fixedSize()
 
                     HStack(spacing: 2) {
                         Text("\(NieNieCatalog.specimens.count)")
@@ -196,8 +201,9 @@ private struct NieNieTopStudioBar: View {
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(palette.inkMuted)
                     }
+                    .fixedSize()
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 11)
                 .frame(minHeight: 44)
                 .background {
                     ZStack {
@@ -481,6 +487,12 @@ private struct NieNieLiveTelemetryCapsule: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 6)
 
+                if viewModel.endlessFlowEnabled {
+                    Image(systemName: "infinity")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(palette.accentGold)
+                }
+
                 if session.isDestroyed {
                     Text("\(NieNieL10n.HUD.tingle(language)) \(session.tingleScore)")
                         .nienieMeterReadout(size: .secondary, color: palette.accentGold)
@@ -538,7 +550,7 @@ private struct NieNieBottomTactileDock: View {
 
     private var primaryButtonSymbol: String {
         if viewModel.session.isDestroyed {
-            return "arrow.clockwise"
+            return viewModel.endlessFlowEnabled ? "infinity" : "arrow.clockwise"
         }
         return viewModel.activeTool.systemImage
     }
@@ -597,11 +609,7 @@ private struct NieNieBottomTactileDock: View {
                         variant: .primary,
                         fullWidth: true
                     ) {
-                        if viewModel.session.isDestroyed {
-                            viewModel.resetCurrentSpecimen()
-                        } else {
-                            viewModel.triggerPrimaryAction()
-                        }
+                        viewModel.triggerPrimaryAction()
                     }
                     .accessibilityIdentifier("nienie.primary.action")
 
@@ -679,195 +687,358 @@ private struct NieNieIPadSoundboardSidebar: View {
     }
 
     var body: some View {
-        NieNieGlassCard(cornerRadius: 22, padding: 14) {
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 14) {
-                    // 1. Active Specimen Header & 3 Acoustic Notes
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 10) {
-                            NieNieSpecimenOrb(
-                                primaryHex: specimen.primaryHex,
-                                innerHex: specimen.innerHex,
-                                size: 34
-                            )
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(specimen.name(isChinese: isZH))
-                                    .font(NieNieTypography.sectionSerif)
-                                    .foregroundStyle(palette.inkPrimary)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.85)
-                                Text(specimen.acousticProfile.title(isChinese: isZH))
-                                    .font(NieNieTypography.caption)
-                                    .foregroundStyle(palette.inkSecondary)
-                            }
-                        }
+        ViewThatFits(in: .vertical) {
+            NieNieGlassCard(cornerRadius: 22, padding: 13) {
+                soundboardContent
+            }
 
-                        HStack(spacing: 5) {
-                            ForEach(Array(specimen.asmrNotes(isChinese: isZH).prefix(3)), id: \.self) { note in
-                                Text(note)
-                                    .font(NieNieTypography.microLabel)
-                                    .foregroundStyle(palette.frostCyanText)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.8)
-                                    .padding(.horizontal, 7)
-                                    .padding(.vertical, 3)
-                                    .background(Capsule().fill(palette.frostCyan.opacity(0.14)))
-                            }
-                        }
+            NieNieGlassCard(cornerRadius: 22, padding: 13) {
+                ScrollView(.vertical, showsIndicators: false) {
+                    soundboardContent
+                }
+            }
+        }
+    }
+
+    private var soundboardContent: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            // 1. Active Specimen Header & 3 Acoustic Notes
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 10) {
+                    NieNieSpecimenOrb(
+                        primaryHex: specimen.primaryHex,
+                        innerHex: specimen.innerHex,
+                        size: 34
+                    )
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(specimen.name(isChinese: isZH))
+                            .font(NieNieTypography.sectionSerif)
+                            .foregroundStyle(palette.inkPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                        Text(specimen.acousticProfile.title(isChinese: isZH))
+                            .font(NieNieTypography.caption)
+                            .foregroundStyle(palette.inkSecondary)
                     }
+                }
 
-                    NieNieHairlineDivider()
-
-                    // 2. Live 24-Band Stereo Binaural Meter
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text(NieNieL10n.Acoustics.liveSpectrogram(language))
-                                .font(NieNieTypography.microLabel)
-                                .foregroundStyle(palette.inkMuted)
-                            Spacer()
-                            Text(specimen.acousticProfile.dominantFrequencyBandLabel)
-                                .nienieMeterReadout(size: .unit, color: palette.frostCyanText)
-                        }
-
-                        VStack(spacing: 8) {
-                            NieNieSpectrogramCanvas(
-                                snapshot: viewModel.spectrum,
-                                palette: palette
-                            )
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 44)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityIdentifier("nienie.spectrogram.strip")
-
-                            NieNieStereoEarBars(
-                                leftLevel: viewModel.spectrum.leftLevel,
-                                rightLevel: viewModel.spectrum.rightLevel,
-                                palette: palette,
-                                language: language
-                            )
-                        }
-                        .padding(10)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(palette.meterWellSurface)
-                        )
-                    }
-
-                    NieNieHairlineDivider()
-
-                    // 3. 4-Studio Quick Pads
-                    VStack(alignment: .leading, spacing: 7) {
-                        Text(NieNieL10n.Studios.sectionTitle(language))
+                HStack(spacing: 5) {
+                    ForEach(Array(specimen.asmrNotes(isChinese: isZH).prefix(3)), id: \.self) { note in
+                        Text(note)
                             .font(NieNieTypography.microLabel)
-                            .foregroundStyle(palette.inkMuted)
-
-                        LazyVGrid(
-                            columns: [
-                                GridItem(.flexible(), spacing: 7),
-                                GridItem(.flexible(), spacing: 7)
-                            ],
-                            spacing: 7
-                        ) {
-                            ForEach(StudioEnvironment.allCases) { env in
-                                let active = viewModel.studio == env
-                                Button {
-                                    viewModel.selectStudio(env)
-                                } label: {
-                                    HStack(spacing: 5) {
-                                        Image(systemName: env.systemImage)
-                                            .font(.system(size: 11, weight: .semibold))
-                                        Text(env.title(isChinese: isZH))
-                                            .font(NieNieTypography.caption)
-                                            .lineLimit(1)
-                                            .minimumScaleFactor(0.8)
-                                    }
-                                    .frame(maxWidth: .infinity, minHeight: 34)
-                                    .padding(.horizontal, 8)
-                                    .foregroundStyle(active ? palette.accentGoldInk : palette.inkPrimary)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                            .fill(active ? palette.accentGold : palette.surfaceElevated)
-                                    )
-                                }
-                                .buttonStyle(NieNieGoldPillButtonStyle())
-                            }
-                        }
-                    }
-
-                    NieNieHairlineDivider()
-
-                    // 4. Quick Specimen Switcher (Free + Unlocked Favorites)
-                    VStack(alignment: .leading, spacing: 7) {
-                        HStack {
-                            Text(NieNieL10n.Vault.title(language))
-                                .font(NieNieTypography.microLabel)
-                                .foregroundStyle(palette.inkMuted)
-                            Spacer()
-                            Button {
-                                viewModel.presentSheet(.specimenVault)
-                            } label: {
-                                Text("\(viewModel.unlockedCount)/\(NieNieCatalog.specimens.count)")
-                                    .nienieMeterReadout(size: .unit, color: palette.accentGoldText)
-                            }
-                            .buttonStyle(.plain)
-                        }
-
-                        LazyVGrid(
-                            columns: [
-                                GridItem(.flexible(), spacing: 6),
-                                GridItem(.flexible(), spacing: 6)
-                            ],
-                            spacing: 6
-                        ) {
-                            ForEach(quickSpecimens) { item in
-                                let active = item.id == specimen.id
-                                Button {
-                                    viewModel.selectSpecimen(item)
-                                } label: {
-                                    HStack(spacing: 6) {
-                                        NieNieSpecimenOrb(
-                                            primaryHex: item.primaryHex,
-                                            innerHex: item.innerHex,
-                                            size: 16
-                                        )
-                                        Text(item.shortName(isChinese: isZH))
-                                            .font(NieNieTypography.caption)
-                                            .foregroundStyle(palette.inkPrimary)
-                                            .lineLimit(1)
-                                            .minimumScaleFactor(0.8)
-                                        Spacer(minLength: 0)
-                                    }
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 7)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                            .fill(palette.surfaceElevated)
-                                    )
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                            .strokeBorder(
-                                                active ? palette.accentGold : palette.hairline,
-                                                lineWidth: active ? 1.0 : 0.7
-                                            )
-                                    )
-                                }
-                                .buttonStyle(NieNieGoldPillButtonStyle())
-                            }
-                        }
-                    }
-
-                    NieNieHairlineDivider()
-
-                    // 5. Hardware Keyboard Shortcut Footer
-                    HStack(spacing: 6) {
-                        Image(systemName: "keyboard")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(palette.inkMuted)
-                        Text("Space · R · Tab · ⌘1-4")
-                            .nienieMeterReadout(size: .unit, color: palette.inkMuted)
+                            .foregroundStyle(palette.frostCyanText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(palette.frostCyan.opacity(0.14)))
                     }
                 }
             }
+
+            // 2. Material Physical DNA Card (Hardness / Brittleness / Wetness)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(NieNieL10n.Vault.materialDNA(language))
+                    .font(NieNieTypography.microLabel)
+                    .foregroundStyle(palette.inkMuted)
+
+                VStack(spacing: 5) {
+                    materialDNABar(
+                        label: NieNieL10n.Vault.hardness(language),
+                        value: specimen.hardness,
+                        tint: palette.accentGold
+                    )
+                    materialDNABar(
+                        label: NieNieL10n.Vault.brittleness(language),
+                        value: specimen.brittleness,
+                        tint: palette.frostCyan
+                    )
+                    materialDNABar(
+                        label: NieNieL10n.Vault.wetness(language),
+                        value: specimen.wetness,
+                        tint: palette.mintJade
+                    )
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(palette.surfaceElevated.opacity(0.76))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(palette.hairline, lineWidth: 0.75)
+                )
+            }
+
+            NieNieHairlineDivider()
+
+            // 3. Live 24-Band Stereo Binaural Meter
+            VStack(alignment: .leading, spacing: 7) {
+                HStack {
+                    Text(NieNieL10n.Acoustics.liveSpectrogram(language))
+                        .font(NieNieTypography.microLabel)
+                        .foregroundStyle(palette.inkMuted)
+                    Spacer()
+                    Text(specimen.acousticProfile.dominantFrequencyBandLabel)
+                        .nienieMeterReadout(size: .unit, color: palette.frostCyanText)
+                }
+
+                VStack(spacing: 7) {
+                    NieNieSpectrogramCanvas(
+                        snapshot: viewModel.spectrum,
+                        palette: palette
+                    )
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 40)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityIdentifier("nienie.spectrogram.strip")
+
+                    NieNieStereoEarBars(
+                        leftLevel: viewModel.spectrum.leftLevel,
+                        rightLevel: viewModel.spectrum.rightLevel,
+                        palette: palette,
+                        language: language
+                    )
+                }
+                .padding(9)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(palette.meterWellSurface)
+                )
+            }
+
+            // 4. Binaural EQ Quick Switcher (2x2 Pill Grid)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(NieNieL10n.Acoustics.eqSectionTitle(language))
+                    .font(NieNieTypography.microLabel)
+                    .foregroundStyle(palette.inkMuted)
+
+                LazyVGrid(
+                    columns: [
+                        GridItem(.flexible(), spacing: 6),
+                        GridItem(.flexible(), spacing: 6)
+                    ],
+                    spacing: 6
+                ) {
+                    ForEach(BinauralEQPreset.allCases) { preset in
+                        let active = viewModel.eqPreset == preset
+                        Button {
+                            viewModel.setEQPreset(preset)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: preset.systemImage)
+                                    .font(.system(size: 10, weight: .semibold))
+                                Text(isZH ? preset.titleZH : preset.titleEN)
+                                    .font(NieNieTypography.caption)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.78)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 32)
+                            .padding(.horizontal, 7)
+                            .foregroundStyle(active ? palette.accentGoldInk : palette.inkPrimary)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(active ? palette.accentGold : palette.surfaceElevated)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(
+                                        active ? palette.accentGold : palette.hairline,
+                                        lineWidth: 0.75
+                                    )
+                            )
+                        }
+                        .buttonStyle(NieNieGoldPillButtonStyle())
+                        .accessibilityIdentifier("nienie.sidebar.eq.\(preset.rawValue)")
+                    }
+                }
+            }
+
+            // 5. Endless Combo Flow Toggle
+            HStack(spacing: 8) {
+                Image(systemName: "infinity")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(
+                        viewModel.endlessFlowEnabled ? palette.accentGoldText : palette.inkMuted
+                    )
+                Text(NieNieL10n.HUD.endlessShort(language))
+                    .font(NieNieTypography.caption)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(palette.inkPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Spacer(minLength: 4)
+                Toggle(
+                    isOn: Binding(
+                        get: { viewModel.endlessFlowEnabled },
+                        set: { viewModel.setEndlessFlowEnabled($0) }
+                    )
+                ) {
+                    EmptyView()
+                }
+                .labelsHidden()
+                .tint(palette.accentGold)
+                .accessibilityLabel(NieNieL10n.HUD.endlessShort(language))
+                .accessibilityIdentifier("nienie.sidebar.endless.toggle")
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(palette.surfaceElevated.opacity(0.82))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .strokeBorder(
+                        viewModel.endlessFlowEnabled ? palette.goldHairline : palette.hairline,
+                        lineWidth: 0.8
+                    )
+            )
+
+            NieNieHairlineDivider()
+
+            // 6. 4-Studio Quick Pads
+            VStack(alignment: .leading, spacing: 6) {
+                Text(NieNieL10n.Studios.sectionTitle(language))
+                    .font(NieNieTypography.microLabel)
+                    .foregroundStyle(palette.inkMuted)
+
+                LazyVGrid(
+                    columns: [
+                        GridItem(.flexible(), spacing: 6),
+                        GridItem(.flexible(), spacing: 6)
+                    ],
+                    spacing: 6
+                ) {
+                    ForEach(StudioEnvironment.allCases) { env in
+                        let active = viewModel.studio == env
+                        Button {
+                            viewModel.selectStudio(env)
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: env.systemImage)
+                                    .font(.system(size: 11, weight: .semibold))
+                                Text(env.title(isChinese: isZH))
+                                    .font(NieNieTypography.caption)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 32)
+                            .padding(.horizontal, 7)
+                            .foregroundStyle(active ? palette.accentGoldInk : palette.inkPrimary)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(active ? palette.accentGold : palette.surfaceElevated)
+                            )
+                        }
+                        .buttonStyle(NieNieGoldPillButtonStyle())
+                    }
+                }
+            }
+
+            NieNieHairlineDivider()
+
+            // 7. Quick Specimen Switcher (Free + Unlocked Favorites)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(NieNieL10n.Vault.title(language))
+                        .font(NieNieTypography.microLabel)
+                        .foregroundStyle(palette.inkMuted)
+                    Spacer()
+                    Button {
+                        viewModel.presentSheet(.specimenVault)
+                    } label: {
+                        Text("\(viewModel.unlockedCount)/\(NieNieCatalog.specimens.count)")
+                            .nienieMeterReadout(size: .unit, color: palette.accentGoldText)
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                LazyVGrid(
+                    columns: [
+                        GridItem(.flexible(), spacing: 6),
+                        GridItem(.flexible(), spacing: 6)
+                    ],
+                    spacing: 6
+                ) {
+                    ForEach(quickSpecimens) { item in
+                        let active = item.id == specimen.id
+                        Button {
+                            viewModel.selectSpecimen(item)
+                        } label: {
+                            HStack(spacing: 6) {
+                                NieNieSpecimenOrb(
+                                    primaryHex: item.primaryHex,
+                                    innerHex: item.innerHex,
+                                    size: 16
+                                )
+                                Text(item.shortName(isChinese: isZH))
+                                    .font(NieNieTypography.caption)
+                                    .foregroundStyle(palette.inkPrimary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(palette.surfaceElevated)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(
+                                        active ? palette.accentGold : palette.hairline,
+                                        lineWidth: active ? 1.0 : 0.7
+                                    )
+                            )
+                        }
+                        .buttonStyle(NieNieGoldPillButtonStyle())
+                    }
+                }
+            }
+
+            NieNieHairlineDivider()
+
+            // 8. Hardware Keyboard Shortcut Footer
+            HStack(spacing: 6) {
+                Image(systemName: "keyboard")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(palette.inkMuted)
+                Text("Space · R · Tab · ⌘1-4")
+                    .nienieMeterReadout(size: .unit, color: palette.inkMuted)
+            }
+        }
+    }
+
+    private func materialDNABar(label: String, value: Double, tint: Color) -> some View {
+        let clamped = value.isFinite ? min(max(value, 0.0), 1.0) : 0.0
+        let pct = Int((clamped * 100.0).rounded())
+        return HStack(spacing: 7) {
+            Text(label)
+                .font(NieNieTypography.microLabel)
+                .foregroundStyle(palette.inkSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .frame(width: isZH ? 32 : 58, alignment: .leading)
+
+            GeometryReader { proxy in
+                let width = max(1, proxy.size.width)
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(palette.surfaceSubtle)
+                    Capsule()
+                        .fill(tint)
+                        .frame(width: max(4, width * CGFloat(clamped)))
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 5)
+
+            Text("\(pct)%")
+                .nienieMeterReadout(size: .unit, color: palette.inkPrimary)
+                .frame(width: 30, alignment: .trailing)
         }
     }
 }

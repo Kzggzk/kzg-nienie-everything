@@ -61,10 +61,10 @@ public final class NieNieStoreManager: ObservableObject {
 
     /// Observes `Transaction.updates` for Ask-to-Buy approvals, interrupted purchases, and cross-device syncs.
     public func startTransactionListener(
-        onVerifiedEntitlement: @escaping @MainActor (String) -> Void
+        onVerifiedEntitlement: @escaping @MainActor @Sendable (String) -> Void
     ) {
         let validSKUs = Set(NieNieCatalog.allIAPProductIDs)
-        let task = Task.detached(priority: .utility) {
+        let task = Task(priority: .utility) { @MainActor in
             for await verificationResult in Transaction.updates {
                 if Task.isCancelled {
                     break
@@ -75,7 +75,7 @@ public final class NieNieStoreManager: ObservableObject {
                     let isRevoked = transaction.revocationDate != nil
                     await transaction.finish()
                     if isRevoked == false, validSKUs.contains(productID) {
-                        await onVerifiedEntitlement(productID)
+                        onVerifiedEntitlement(productID)
                     }
                 case .unverified:
                     break

@@ -4,6 +4,24 @@ import SceneKit
 import SwiftUI
 import UIKit
 
+// MARK: - Responsive Viewport-Aware SCNView Subclass
+
+@MainActor
+private final class NieNieMacroSCNView: SCNView {
+    var onViewportSizeChanged: (@MainActor (CGSize) -> Void)?
+    private var lastReportedSize: CGSize = .zero
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let size = bounds.size
+        guard size.width > 1.0, size.height > 1.0 else { return }
+        if abs(size.width - lastReportedSize.width) > 0.5 || abs(size.height - lastReportedSize.height) > 0.5 {
+            lastReportedSize = size
+            onViewportSizeChanged?(size)
+        }
+    }
+}
+
 // MARK: - NieNieSceneView (Locked Public UIViewRepresentable Contract)
 
 public struct NieNieSceneView: UIViewRepresentable {
@@ -36,7 +54,7 @@ public struct NieNieSceneView: UIViewRepresentable {
             options = nil
         }
 
-        let scnView = SCNView(frame: .zero, options: options)
+        let scnView = NieNieMacroSCNView(frame: .zero, options: options)
         scnView.autoenablesDefaultLighting = false
         scnView.allowsCameraControl = false
         scnView.rendersContinuously = false
@@ -44,19 +62,26 @@ public struct NieNieSceneView: UIViewRepresentable {
         scnView.isTemporalAntialiasingEnabled = false
         scnView.isMultipleTouchEnabled = true
         scnView.isOpaque = true
-        scnView.backgroundColor = UIColor(red: 0.055, green: 0.051, blue: 0.063, alpha: 1.0)
+        scnView.backgroundColor = Self.stageBackdropColor(isDarkTheme: snapshot.isDarkTheme)
 
         let coordinator = context.coordinator
+        let controller = coordinator.controller
+        scnView.onViewportSizeChanged = { @MainActor size in
+            controller.updateViewportSize(size)
+        }
+
         coordinator.installGestures(on: scnView)
-        coordinator.controller.attach(to: scnView)
-        coordinator.controller.applyPausedState(isPaused)
-        coordinator.controller.apply(snapshot: snapshot)
+        controller.attach(to: scnView)
+        controller.applyPausedState(isPaused)
+        controller.apply(snapshot: snapshot)
+        if scnView.bounds.size.width > 1.0, scnView.bounds.size.height > 1.0 {
+            controller.updateViewportSize(scnView.bounds.size)
+        }
         coordinator.lastAppliedSnapshot = snapshot
         coordinator.lastAppliedPaused = isPaused
 
         if let readyCallback = onResetCameraReady, coordinator.hasDeliveredResetCallback == false {
             coordinator.hasDeliveredResetCallback = true
-            let controller = coordinator.controller
             Task { @MainActor in
                 readyCallback { @MainActor in
                     controller.resetCamera(animated: true)
@@ -70,6 +95,15 @@ public struct NieNieSceneView: UIViewRepresentable {
     public func updateUIView(_ uiView: SCNView, context: Context) {
         let coordinator = context.coordinator
         coordinator.onGestureEvent = onGestureEvent
+
+        let expectedBackdrop = Self.stageBackdropColor(isDarkTheme: snapshot.isDarkTheme)
+        if uiView.backgroundColor != expectedBackdrop {
+            uiView.backgroundColor = expectedBackdrop
+        }
+
+        if uiView.bounds.size.width > 1.0, uiView.bounds.size.height > 1.0 {
+            coordinator.controller.updateViewportSize(uiView.bounds.size)
+        }
 
         if coordinator.lastAppliedPaused != isPaused {
             coordinator.lastAppliedPaused = isPaused
@@ -93,9 +127,19 @@ public struct NieNieSceneView: UIViewRepresentable {
     }
 
     public static func dismantleUIView(_ uiView: SCNView, coordinator: Coordinator) {
+        if let macroView = uiView as? NieNieMacroSCNView {
+            macroView.onViewportSizeChanged = nil
+        }
         coordinator.controller.applyPausedState(true)
         coordinator.controller.detach()
         uiView.scene = nil
+    }
+
+    private static func stageBackdropColor(isDarkTheme: Bool) -> UIColor {
+        if isDarkTheme {
+            return UIColor(red: 0.055, green: 0.051, blue: 0.063, alpha: 1.0)
+        }
+        return UIColor(red: 0.800, green: 0.782, blue: 0.752, alpha: 1.0)
     }
 
     // MARK: - Gesture & Camera Coordinator

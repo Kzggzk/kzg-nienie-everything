@@ -282,4 +282,35 @@ final class NieNieUITests: XCTestCase {
         _ = waitForElement("sheet.achievements.root", in: achievementsApp)
         try await captureScreenshot(named: "14_achievements_en")
     }
+
+    // MARK: - 8. Oasis Dry Floral Foam Walnut Roller & 22 Pro Vault Grid (Dark · ZH)
+
+    @MainActor
+    func test08_FloralFoamRollerAndProVaultGrid() async throws {
+        let foamApp = try await launchApp(arguments: [
+            "--uitest-specimen=floral_dry_foam",
+            "--uitest-tool=walnutRoller",
+            "--uitest-progress=mid",
+            "--uitest-studio=midnightSlate",
+            "--uitest-lang=zh",
+            "--uitest-theme=dark",
+            "--uitest-unlock-all"
+        ])
+
+        _ = waitForElement("nienie.specimen.pill", in: foamApp)
+        _ = waitForElement("nienie.primary.action", in: foamApp)
+        try await captureScreenshot(named: "15_floral_foam_roller_dark_zh")
+        foamApp.terminate()
+
+        let proVaultApp = try await launchApp(arguments: [
+            "--uitest-sheet=vault",
+            "--uitest-vault-filter=pro",
+            "--uitest-lang=zh",
+            "--uitest-theme=dark",
+            "--uitest-seed-history"
+        ])
+
+        _ = waitForElement("sheet.vault.root", in: proVaultApp)
+        try await captureScreenshot(named: "16_vault_pro_22_grid_zh")
+    }
 }

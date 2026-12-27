@@ -50,6 +50,39 @@ public enum TactilePhysicsEngine: Sendable {
         return String(format: "$%.2f", locale: Locale(identifier: "en_US_POSIX"), safe)
     }
 
+    // MARK: - Endless ASMR Flow Combo Chain
+
+    /// Creates a crisp, unbroken specimen state while carrying forward the active Endless Flow
+    /// combo chain clamped cleanly to `0...999`.
+    public static func freshContinuationState(
+        for specimen: ASMRSpecimen,
+        tool: TactileTool,
+        carryingCombo previousCombo: Int
+    ) -> TactileSessionState {
+        var next = TactileSessionState.fresh(
+            for: specimen,
+            tool: tool,
+            trialSecondsRemaining: nil
+        )
+        next.comboCount = Swift.min(999, Swift.max(0, previousCombo))
+        next.stressFraction = 0.0
+        next.fractureProgress = 0.0
+        next.crackCount = 0
+        next.slicesCompleted = 0
+        next.shavingsCurled = 0
+        next.cellsPopped = 0
+        next.isDestroyed = false
+        next.tingleScore = 0
+        next.peakDecibelNorm = 0.0
+        next.elapsedSeconds = 0.0
+        next.slowMoRemainingSeconds = 0.0
+        next.sliceStrokeAccumulator = 0.0
+        next.carveDistanceAccumulator = 0.0
+        next.rollerWaveAccumulator = 0.0
+        next.tapDamageAccumulator = 0.0
+        return next
+    }
+
     // MARK: - 1. Pinch & Crush Physics
 
     public static func applyPinchForce(

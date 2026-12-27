@@ -45,6 +45,79 @@ public struct ASMRSpectrumSnapshot: Equatable, Sendable {
     }
 }
 
+// MARK: - Binaural Acoustic EQ Presets
+
+/// Real-time stereo audio-thread EQ and spatial binaural shaping presets for **捏捏万物 · NieNie Everything**.
+public enum BinauralEQPreset: String, CaseIterable, Codable, Hashable, Identifiable, Sendable {
+    case standardMacro
+    case ultraCloseWhisper
+    case subZeroCrisp
+    case deepRelaxBass
+
+    public var id: String { rawValue }
+
+    public var titleEN: String {
+        switch self {
+        case .standardMacro: return "Macro Studio"
+        case .ultraCloseWhisper: return "Close Whisper"
+        case .subZeroCrisp: return "Sub-Zero Crisp"
+        case .deepRelaxBass: return "Deep Velvet"
+        }
+    }
+
+    public var titleZH: String {
+        switch self {
+        case .standardMacro: return "微距棚拍"
+        case .ultraCloseWhisper: return "贴耳耳语"
+        case .subZeroCrisp: return "极寒清脆"
+        case .deepRelaxBass: return "低频助眠"
+        }
+    }
+
+    public var subtitleEN: String {
+        switch self {
+        case .standardMacro:
+            return "Balanced reference binaural acoustics with natural ear-proximity sparkle"
+        case .ultraCloseWhisper:
+            return "Boosts 4–12 kHz ear-proximity air and widens stereo ITD for close-up tingles"
+        case .subZeroCrisp:
+            return "Sharpens crystal ice & sugar transients with high-Q resonant definition"
+        case .deepRelaxBass:
+            return "Warms 120–450 Hz bass thud and rolls off harsh highs above 9 kHz for sleep"
+        }
+    }
+
+    public var subtitleZH: String {
+        switch self {
+        case .standardMacro:
+            return "均衡影棚微距声场，忠实还原 12 种材质的原生脆裂质感"
+        case .ultraCloseWhisper:
+            return "增强 4–12 kHz 贴耳空气感并微拓双耳时间差，放大细微酥麻耳语"
+        case .subZeroCrisp:
+            return "锐化冰晶与玻璃糖壳高频瞬态与清冽泛音，脆裂层次更利落"
+        case .deepRelaxBass:
+            return "温暖增强 120–450 Hz 低频包裹感并柔化 9 kHz 以上高频，专为睡前助眠"
+        }
+    }
+
+    public var systemImage: String {
+        switch self {
+        case .standardMacro: return "mic.fill"
+        case .ultraCloseWhisper: return "ear.fill"
+        case .subZeroCrisp: return "snowflake"
+        case .deepRelaxBass: return "moon.zzz.fill"
+        }
+    }
+
+    public func title(isChinese: Bool) -> String {
+        isChinese ? titleZH : titleEN
+    }
+
+    public func subtitle(isChinese: Bool) -> String {
+        isChinese ? subtitleZH : subtitleEN
+    }
+}
+
 // MARK: - Real-Time Stereo Binaural ASMR Procedural DSP Engine
 
 /// Hyper-real 44.1 kHz stereo binaural ASMR procedural acoustic synthesizer for **捏捏万物 · NieNie Everything**.
@@ -54,8 +127,9 @@ public struct ASMRSpectrumSnapshot: Equatable, Sendable {
 ///   multi-tool continuous friction, and 4 studio room atmospheres (`StudioEnvironment`) are synthesized
 ///   mathematically in real time inside a stereo `AVAudioSourceNode` render callback.
 /// - **True Binaural Stereo Imaging**: Combines constant-power + head-shadow Interaural Level Difference (`ILD`),
-///   true sub-millisecond Interaural Time Delay (`ITD` up to 24 samples = 0.544 ms via an inline 64-sample
-///   scatter-add stereo ring buffer), and a `3.5 kHz – 11 kHz` Ear-Proximity High-Shelf Presence Boost.
+///   true sub-millisecond Interaural Time Delay (`ITD` up to 30 samples via an inline 64-sample
+///   scatter-add stereo ring buffer), and a `3.5 kHz – 11 kHz` Ear-Proximity High-Shelf Presence Boost
+///   paired with 4 real-time stereo `BinauralEQPreset` acoustic contours.
 /// - **Real-time render-thread safety**: Uses `os_unfair_lock_trylock` against value-type shared control state,
 ///   an inline 16-slot event ring queue, fixed-capacity inline voice banks, and an inline 24-band filter bank —
 ///   zero Swift heap allocations, zero `@MainActor` crossings, and zero mutex blocking on the audio render thread.
@@ -84,6 +158,7 @@ public final class BinauralASMREngine: @unchecked Sendable {
 
     private var studio: StudioEnvironment
     private var settings: NieNieAudioSettings
+    private var eqPreset: BinauralEQPreset = .standardMacro
 
     // MARK: - Initialization & Lifecycle
 
@@ -126,6 +201,12 @@ public final class BinauralASMREngine: @unchecked Sendable {
         lifecycleLock.lock()
         defer { lifecycleLock.unlock() }
         return studio
+    }
+
+    public var currentEQPreset: BinauralEQPreset {
+        lifecycleLock.lock()
+        defer { lifecycleLock.unlock() }
+        return eqPreset
     }
 
     public var currentSettings: NieNieAudioSettings {
@@ -289,6 +370,33 @@ public final class BinauralASMREngine: @unchecked Sendable {
         self.studio = studio
         lifecycleLock.unlock()
         dspCore.setStudio(Self.studioIndex(studio))
+    }
+
+    /// Applies real-time stereo audio-thread EQ and binaural ITD shaping across all 4 `BinauralEQPreset` modes.
+    public func setEQPreset(_ preset: BinauralEQPreset) {
+        lifecycleLock.lock()
+        self.eqPreset = preset
+        lifecycleLock.unlock()
+        dspCore.setEQPreset(Self.eqPresetIndex(preset))
+    }
+
+    /// Triggers a lively acoustic preview pulse for the given `AcousticProfile` and spatial `pan`
+    /// while immediately populating the 24-band spectrogram and binaural L/R ear meters (both live and offline).
+    public func triggerDemoSpectrogramPulse(profile: AcousticProfile, pan: Double) {
+        ensureStartedLazily()
+        let safePan = Float(Self.clampFinite(pan, min: -1.0, max: 1.0, fallback: 0.0))
+        let event = QueuedASMREvent(
+            kindIndex: Self.eventKindIndex(.majorCrack),
+            profileIndex: Self.profileIndex(profile),
+            intensity: 0.86,
+            pan: safePan,
+            pitchOffset: 0.04,
+            hardness: 0.72,
+            wetness: 0.38,
+            shardCount: 5,
+            dustCount: 6
+        )
+        dspCore.triggerDemoSpectrogramPulse(event: event)
     }
 
     /// Atomically applies a complete `NieNieAudioSettings` configuration snapshot.
@@ -629,6 +737,16 @@ public final class BinauralASMREngine: @unchecked Sendable {
         case .cellPop: return 8
         }
     }
+
+    @inline(__always)
+    fileprivate static func eqPresetIndex(_ preset: BinauralEQPreset) -> Int32 {
+        switch preset {
+        case .standardMacro: return 0
+        case .ultraCloseWhisper: return 1
+        case .subZeroCrisp: return 2
+        case .deepRelaxBass: return 3
+        }
+    }
 }
 
 // MARK: - Lock-Free Control State & Inline Event Queue (Zero Allocations)
@@ -732,6 +850,7 @@ fileprivate struct NieNieDSPSharedState {
     var muted: Bool
     var paused: Bool
     var targetStudioIndex: Int32
+    var eqPresetIndex: Int32 = 0
 
     // Continuous friction state
     var frictionActive: Bool = false
@@ -804,7 +923,8 @@ fileprivate final class NieNieDSPCore: @unchecked Sendable {
             earProximityBoost: prox,
             muted: settings.muted,
             paused: false,
-            targetStudioIndex: studioIdx
+            targetStudioIndex: studioIdx,
+            eqPresetIndex: 0
         )
         self.kernel = BinauralDSPKernel(
             sampleRate: sampleRate,
@@ -813,7 +933,8 @@ fileprivate final class NieNieDSPCore: @unchecked Sendable {
             roomAmbienceVolume: roomVol,
             binauralWidth: width,
             earProximityBoost: prox,
-            muted: settings.muted
+            muted: settings.muted,
+            eqPresetIndex: 0
         )
     }
 
@@ -849,7 +970,8 @@ fileprivate final class NieNieDSPCore: @unchecked Sendable {
     ) {
         os_unfair_lock_lock(stateLock)
         sharedState.frictionActive = active
-        sharedState.frictionVelocity = active ? velocity : 0.0
+        let nextVelocity: Float = active ? velocity : 0.0
+        sharedState.frictionVelocity = nextVelocity
         sharedState.frictionPan = pan
         sharedState.frictionProfileIndex = profileIndex
         sharedState.frictionToolIndex = toolIndex
@@ -867,6 +989,48 @@ fileprivate final class NieNieDSPCore: @unchecked Sendable {
         os_unfair_lock_lock(stateLock)
         sharedState.targetStudioIndex = studioIndex
         os_unfair_lock_unlock(stateLock)
+    }
+
+    func setEQPreset(_ eqPresetIndex: Int32) {
+        os_unfair_lock_lock(stateLock)
+        sharedState.eqPresetIndex = eqPresetIndex
+        os_unfair_lock_unlock(stateLock)
+    }
+
+    func triggerDemoSpectrogramPulse(event: QueuedASMREvent) {
+        os_unfair_lock_lock(stateLock)
+        sharedState.pendingEvents.push(event)
+        var previewSnapshot = sharedState
+        os_unfair_lock_unlock(stateLock)
+
+        // Immediately synthesize an authentic 29 ms preview snapshot on a stack-local DSP kernel
+        // so Settings spectrogram & L/R meters animate cleanly without blocking the audio render thread.
+        previewSnapshot.pendingEvents.clear()
+        previewSnapshot.pendingEvents.push(event)
+        previewSnapshot.unlockChimePending = 0
+        previewSnapshot.paused = false
+
+        var previewKernel = BinauralDSPKernel(
+            sampleRate: Float(BinauralASMREngine.defaultSampleRate),
+            initialStudioIndex: previewSnapshot.targetStudioIndex,
+            asmrVolume: previewSnapshot.asmrVolume,
+            roomAmbienceVolume: previewSnapshot.roomAmbienceVolume,
+            binauralWidth: previewSnapshot.binauralWidth,
+            earProximityBoost: previewSnapshot.earProximityBoost,
+            muted: previewSnapshot.muted,
+            eqPresetIndex: previewSnapshot.eqPresetIndex
+        )
+        previewKernel.applyControlSnapshot(previewSnapshot, snapMuteImmediately: true)
+
+        let previewFrameCount = 1_280
+        for _ in 0..<previewFrameCount {
+            _ = previewKernel.nextStereoSample()
+        }
+
+        let packet = previewKernel.makeMetricsPacket()
+        os_unfair_lock_lock(metricsLock)
+        metricsPacket = packet
+        os_unfair_lock_unlock(metricsLock)
     }
 
     func applySettings(_ settings: NieNieAudioSettings) {
@@ -1059,6 +1223,16 @@ fileprivate struct BinauralDSPKernel {
     var studioGain2: Float = 0.0
     var studioGain3: Float = 0.0
 
+    // Real-time stereo EQ preset shaping (0: standardMacro, 1: ultraCloseWhisper, 2: subZeroCrisp, 3: deepRelaxBass)
+    var targetEQPresetIndex: Int32 = 0
+    var smoothEQItdScale: Float = 1.0
+    var smoothEQTransientSharpness: Float = 1.0
+    var smoothEQLowGainDB: Float = 0.0
+    var smoothEQPresenceDeltaDB: Float = 0.0
+    var smoothEQAirDeltaDB: Float = 0.0
+    var smoothEQCrispPeakDB: Float = 0.0
+    var smoothEQSleepRolloffMix: Float = 0.0
+
     // Continuous friction state
     var targetFrictionLevel: Float = 0.0
     var smoothFrictionLevel: Float = 0.0
@@ -1089,7 +1263,7 @@ fileprivate struct BinauralDSPKernel {
     var burstBank = FractureBurstBank12()
     var popBank = MembranePopBank10()
 
-    // True Binaural Sub-Millisecond ITD Scatter-Add Stereo Ring Buffer (up to 24 samples = 0.544 ms)
+    // True Binaural Sub-Millisecond ITD Scatter-Add Stereo Ring Buffer (up to 30 samples via Close Whisper)
     var itdRing = BinauralITDScatterRing64()
 
     // Continuous Friction Filters & Inline Comb Delay Line (Soap Carving Whisper)
@@ -1098,11 +1272,17 @@ fileprivate struct BinauralDSPKernel {
     var bladeEdgeHP = BiquadFilter()
     var soapComb = InlineCombDelay64()
 
-    // Ear-Proximity High-Shelf Presence Boost (3.5 kHz - 11 kHz) per Ear
+    // Ear-Proximity High-Shelf Presence Boost (3.5 kHz - 11 kHz) & Stereo EQ Preset Filters per Ear
     var earShelfL = BiquadFilter()
     var earShelfR = BiquadFilter()
     var earAirPeakL = BiquadFilter()
     var earAirPeakR = BiquadFilter()
+    var eqLowBodyL = BiquadFilter()
+    var eqLowBodyR = BiquadFilter()
+    var eqCrispPeakL = BiquadFilter()
+    var eqCrispPeakR = BiquadFilter()
+    var eqSleepLPL = BiquadFilter()
+    var eqSleepLPR = BiquadFilter()
 
     // 4 Studio Room Atmosphere Filters
     var slateRoomLPL = BiquadFilter()
@@ -1137,7 +1317,8 @@ fileprivate struct BinauralDSPKernel {
         roomAmbienceVolume: Float,
         binauralWidth: Float,
         earProximityBoost: Float,
-        muted: Bool
+        muted: Bool,
+        eqPresetIndex: Int32 = 0
     ) {
         let safeSR = max(sampleRate, 8_000.0)
         self.sampleRate = safeSR
@@ -1156,10 +1337,24 @@ fileprivate struct BinauralDSPKernel {
         self.smoothEarProximity = earProximityBoost
 
         self.targetStudioIndex = initialStudioIndex
-        self.studioGain0 = initialStudioIndex == 0 ? 1.0 : 0.0
-        self.studioGain1 = initialStudioIndex == 1 ? 1.0 : 0.0
-        self.studioGain2 = initialStudioIndex == 2 ? 1.0 : 0.0
-        self.studioGain3 = initialStudioIndex == 3 ? 1.0 : 0.0
+        let initS0: Float = initialStudioIndex == 0 ? 1.0 : 0.0
+        let initS1: Float = initialStudioIndex == 1 ? 1.0 : 0.0
+        let initS2: Float = initialStudioIndex == 2 ? 1.0 : 0.0
+        let initS3: Float = initialStudioIndex == 3 ? 1.0 : 0.0
+        self.studioGain0 = initS0
+        self.studioGain1 = initS1
+        self.studioGain2 = initS2
+        self.studioGain3 = initS3
+
+        self.targetEQPresetIndex = eqPresetIndex
+        let initialEQ = Self.eqTargets(for: eqPresetIndex)
+        self.smoothEQItdScale = initialEQ.itdScale
+        self.smoothEQTransientSharpness = initialEQ.transientSharpness
+        self.smoothEQLowGainDB = initialEQ.lowGainDB
+        self.smoothEQPresenceDeltaDB = initialEQ.presenceDeltaDB
+        self.smoothEQAirDeltaDB = initialEQ.airDeltaDB
+        self.smoothEQCrispPeakDB = initialEQ.crispPeakDB
+        self.smoothEQSleepRolloffMix = initialEQ.sleepRolloffMix
 
         self.spectrumBank = SpectrumBank24(sampleRate: safeSR)
 
@@ -1167,6 +1362,8 @@ fileprivate struct BinauralDSPKernel {
         frictionPrimaryBP.configureBandpass(frequency: 3_600.0, q: 1.4, sampleRate: safeSR)
         frictionSecondaryBP.configureBandpass(frequency: 6_200.0, q: 1.8, sampleRate: safeSR)
         bladeEdgeHP.configureHighpass(frequency: 4_800.0, q: 0.85, sampleRate: safeSR)
+        eqSleepLPL.configureLowpass(frequency: 8_200.0, q: 0.707, sampleRate: safeSR)
+        eqSleepLPR.configureLowpass(frequency: 8_200.0, q: 0.707, sampleRate: safeSR)
 
         // Studio room tone filters
         slateRoomLPL.configureLowpass(frequency: 340.0, q: 0.72, sampleRate: safeSR)
@@ -1181,13 +1378,75 @@ fileprivate struct BinauralDSPKernel {
         updatePresenceFilters()
     }
 
+    private struct EQTargetProfile {
+        let itdScale: Float
+        let transientSharpness: Float
+        let lowGainDB: Float
+        let presenceDeltaDB: Float
+        let airDeltaDB: Float
+        let crispPeakDB: Float
+        let sleepRolloffMix: Float
+    }
+
+    @inline(__always)
+    private static func eqTargets(for presetIndex: Int32) -> EQTargetProfile {
+        switch presetIndex {
+        case 1:
+            // Close Whisper: boosts 4-12 kHz ear-proximity air & widens ITD slightly
+            return EQTargetProfile(
+                itdScale: 1.22,
+                transientSharpness: 1.08,
+                lowGainDB: -0.8,
+                presenceDeltaDB: 4.2,
+                airDeltaDB: 4.6,
+                crispPeakDB: 1.2,
+                sleepRolloffMix: 0.0
+            )
+        case 2:
+            // Sub-Zero Crisp: sharpens crystal transients & high-Q resonances
+            return EQTargetProfile(
+                itdScale: 1.06,
+                transientSharpness: 1.28,
+                lowGainDB: -1.4,
+                presenceDeltaDB: 3.2,
+                airDeltaDB: 3.6,
+                crispPeakDB: 4.4,
+                sleepRolloffMix: 0.0
+            )
+        case 3:
+            // Deep Velvet: warms 120-450 Hz bass thud & rolls off harsh highs above 9 kHz for sleep
+            return EQTargetProfile(
+                itdScale: 0.88,
+                transientSharpness: 0.82,
+                lowGainDB: 5.5,
+                presenceDeltaDB: -3.2,
+                airDeltaDB: -6.5,
+                crispPeakDB: -1.5,
+                sleepRolloffMix: 1.0
+            )
+        default:
+            // Macro Studio: neutral reference studio tuning
+            return EQTargetProfile(
+                itdScale: 1.0,
+                transientSharpness: 1.0,
+                lowGainDB: 0.0,
+                presenceDeltaDB: 0.0,
+                airDeltaDB: 0.0,
+                crispPeakDB: 0.0,
+                sleepRolloffMix: 0.0
+            )
+        }
+    }
+
     mutating func applyControlSnapshot(_ snap: NieNieDSPSharedState, snapMuteImmediately: Bool) {
         targetASMRGain = snap.asmrVolume
         targetRoomGain = snap.roomAmbienceVolume
         targetBinauralWidth = snap.binauralWidth
         targetEarProximity = snap.earProximityBoost
-        targetMasterGain = (snap.muted || snap.paused) ? 0.0 : 1.0
+        let masterTarget: Float = (snap.muted || snap.paused) ? 0.0 : 1.0
+        targetMasterGain = masterTarget
         targetStudioIndex = snap.targetStudioIndex
+        targetEQPresetIndex = snap.eqPresetIndex
 
         if snapMuteImmediately && (snap.muted || snap.paused) {
             currentMasterGain = 0.0
@@ -1201,9 +1460,19 @@ fileprivate struct BinauralDSPKernel {
             smoothBinauralWidth = snap.binauralWidth
             smoothEarProximity = snap.earProximityBoost
             currentMasterGain = 1.0
+            let eq = Self.eqTargets(for: snap.eqPresetIndex)
+            smoothEQItdScale = eq.itdScale
+            smoothEQTransientSharpness = eq.transientSharpness
+            smoothEQLowGainDB = eq.lowGainDB
+            smoothEQPresenceDeltaDB = eq.presenceDeltaDB
+            smoothEQAirDeltaDB = eq.airDeltaDB
+            smoothEQCrispPeakDB = eq.crispPeakDB
+            smoothEQSleepRolloffMix = eq.sleepRolloffMix
+            updatePresenceFilters()
         }
 
-        targetFrictionLevel = snap.frictionActive ? min(max(snap.frictionVelocity, 0.0), 1.4) : 0.0
+        let frictionTarget: Float = snap.frictionActive ? min(max(snap.frictionVelocity, 0.0), 1.4) : 0.0
+        targetFrictionLevel = frictionTarget
         targetFrictionPan = snap.frictionPan
         frictionProfileIndex = snap.frictionProfileIndex
         frictionToolIndex = snap.frictionToolIndex
@@ -1247,18 +1516,19 @@ fileprivate struct BinauralDSPKernel {
         let isRoller = (kind == 7)
         let isCellPop = (kind == 8)
 
-        let ampScale: Float
+        let baseAmpScale: Float
         switch kind {
-        case 0: ampScale = 0.52 * intensity
-        case 1: ampScale = 0.74 * intensity
-        case 2: ampScale = 0.94 * intensity
-        case 3: ampScale = 1.15 * intensity
-        case 4: ampScale = 0.88 * intensity
-        case 5: ampScale = 0.76 * intensity
-        case 6: ampScale = 0.90 * intensity
-        case 7: ampScale = 0.98 * intensity
-        default: ampScale = 0.95 * intensity
+        case 0: baseAmpScale = 0.52 * intensity
+        case 1: baseAmpScale = 0.74 * intensity
+        case 2: baseAmpScale = 0.94 * intensity
+        case 3: baseAmpScale = 1.15 * intensity
+        case 4: baseAmpScale = 0.88 * intensity
+        case 5: baseAmpScale = 0.76 * intensity
+        case 6: baseAmpScale = 0.90 * intensity
+        case 7: baseAmpScale = 0.98 * intensity
+        default: baseAmpScale = 0.95 * intensity
         }
+        let ampScale: Float = baseAmpScale * min(max(smoothEQTransientSharpness, 0.75), 1.32)
 
         // Optional tool-colored transient overlay (Brass Spoon clink or Hinoki Board thock)
         if isBrassTap {
@@ -2024,11 +2294,20 @@ fileprivate struct BinauralDSPKernel {
 
         // 1. Click-free parameter smoothing
         let gainSlew: Float = 0.0028
+        let eqSlew: Float = 0.0032
+        let eqTargets = Self.eqTargets(for: targetEQPresetIndex)
         currentASMRGain += (targetASMRGain - currentASMRGain) * gainSlew
         currentRoomGain += (targetRoomGain - currentRoomGain) * gainSlew
         currentMasterGain += (targetMasterGain - currentMasterGain) * 0.0065
         smoothBinauralWidth += (targetBinauralWidth - smoothBinauralWidth) * 0.0030
         smoothEarProximity += (targetEarProximity - smoothEarProximity) * 0.0030
+        smoothEQItdScale += (eqTargets.itdScale - smoothEQItdScale) * eqSlew
+        smoothEQTransientSharpness += (eqTargets.transientSharpness - smoothEQTransientSharpness) * eqSlew
+        smoothEQLowGainDB += (eqTargets.lowGainDB - smoothEQLowGainDB) * eqSlew
+        smoothEQPresenceDeltaDB += (eqTargets.presenceDeltaDB - smoothEQPresenceDeltaDB) * eqSlew
+        smoothEQAirDeltaDB += (eqTargets.airDeltaDB - smoothEQAirDeltaDB) * eqSlew
+        smoothEQCrispPeakDB += (eqTargets.crispPeakDB - smoothEQCrispPeakDB) * eqSlew
+        smoothEQSleepRolloffMix += (eqTargets.sleepRolloffMix - smoothEQSleepRolloffMix) * eqSlew
         smoothFrictionLevel += (targetFrictionLevel - smoothFrictionLevel) * 0.0038
         smoothFrictionPan += (targetFrictionPan - smoothFrictionPan) * 0.0045
         activePan += (targetActivePan - activePan) * 0.0025
@@ -2044,10 +2323,14 @@ fileprivate struct BinauralDSPKernel {
 
         // Smooth studio atmosphere crossfade (~480 ms)
         let studioSlew: Float = 0.00008
-        studioGain0 += ((targetStudioIndex == 0 ? 1.0 : 0.0) - studioGain0) * studioSlew
-        studioGain1 += ((targetStudioIndex == 1 ? 1.0 : 0.0) - studioGain1) * studioSlew
-        studioGain2 += ((targetStudioIndex == 2 ? 1.0 : 0.0) - studioGain2) * studioSlew
-        studioGain3 += ((targetStudioIndex == 3 ? 1.0 : 0.0) - studioGain3) * studioSlew
+        let targetS0: Float = targetStudioIndex == 0 ? 1.0 : 0.0
+        let targetS1: Float = targetStudioIndex == 1 ? 1.0 : 0.0
+        let targetS2: Float = targetStudioIndex == 2 ? 1.0 : 0.0
+        let targetS3: Float = targetStudioIndex == 3 ? 1.0 : 0.0
+        studioGain0 += (targetS0 - studioGain0) * studioSlew
+        studioGain1 += (targetS1 - studioGain1) * studioSlew
+        studioGain2 += (targetS2 - studioGain2) * studioSlew
+        studioGain3 += (targetS3 - studioGain3) * studioSlew
 
         // Generate decorrelated white & pink noise basis
         let whiteL = rng.nextSigned()
@@ -2068,29 +2351,39 @@ fileprivate struct BinauralDSPKernel {
 
         // 2. Process all discrete tactile voices into the True Binaural ITD + ILD Scatter Ring!
         let width = smoothBinauralWidth
-        modalBank.processIntoBinauralRing(whiteNoise: whiteL, width: width, ring: &itdRing)
-        burstBank.processIntoBinauralRing(whiteNoise: whiteR, width: width, ring: &itdRing)
-        popBank.processIntoBinauralRing(whiteNoise: whiteL, width: width, ring: &itdRing)
+        let itdScale = smoothEQItdScale
+        modalBank.processIntoBinauralRing(whiteNoise: whiteL, width: width, itdScale: itdScale, ring: &itdRing)
+        burstBank.processIntoBinauralRing(whiteNoise: whiteR, width: width, itdScale: itdScale, ring: &itdRing)
+        popBank.processIntoBinauralRing(whiteNoise: whiteL, width: width, itdScale: itdScale, ring: &itdRing)
 
         // 3. Stochastic micro-pore / sparkle / dust cloud generator (Poisson 40-90+ pops/sec for Oasis Foam!)
         if cloudEnergy > 0.002 {
             processStochasticCloud(whiteNoise: whiteL)
-            cloudEnergy *= (cloudProfileIndex == 9 ? 0.99968 : 0.99952)
+            let cloudDecay: Float = cloudProfileIndex == 9 ? 0.99968 : 0.99952
+            cloudEnergy *= cloudDecay
             if cloudEnergy < 0.002 { cloudEnergy = 0.0 }
         }
 
         // 4. Continuous multi-tool tactile friction (knife slicing, soap shaving, roller sweeping, sand shearing)
         if smoothFrictionLevel > 0.0015 {
             let frictionSample = synthesizeContinuousFrictionSample(whiteL: whiteL, whiteR: whiteR, pinkL: pL, pinkR: pR)
-            itdRing.scatterAdd(sample: frictionSample, rawPan: smoothFrictionPan, binauralWidth: width)
+            itdRing.scatterAdd(sample: frictionSample, rawPan: smoothFrictionPan, binauralWidth: width, itdScale: itdScale)
         }
 
-        // 5. Read time-aligned binaural stereo sample from the ITD ring (exact per-voice 0..24 sample ITD + ILD!)
+        // 5. Read time-aligned binaural stereo sample from the ITD ring (exact per-voice 0..30 sample ITD + ILD!)
         let (rawBinauralL, rawBinauralR) = itdRing.consumeCurrentStereoSample()
 
-        // 6. Apply Ear-Proximity High-Shelf Presence Boost (3.5 kHz - 11 kHz) per Ear
-        let proxL = earAirPeakL.process(earShelfL.process(rawBinauralL))
-        let proxR = earAirPeakR.process(earShelfR.process(rawBinauralR))
+        // 6. Apply Ear-Proximity High-Shelf Presence Boost & Real-Time Stereo EQ Preset Shaping per Ear
+        var proxL = earAirPeakL.process(earShelfL.process(rawBinauralL))
+        var proxR = earAirPeakR.process(earShelfR.process(rawBinauralR))
+        proxL = eqCrispPeakL.process(eqLowBodyL.process(proxL))
+        proxR = eqCrispPeakR.process(eqLowBodyR.process(proxR))
+        let sleepL = eqSleepLPL.process(proxL)
+        let sleepR = eqSleepLPR.process(proxR)
+        if smoothEQSleepRolloffMix > 0.0005 {
+            proxL += (sleepL - proxL) * smoothEQSleepRolloffMix
+            proxR += (sleepR - proxR) * smoothEQSleepRolloffMix
+        }
 
         let asmrOutL = proxL * currentASMRGain * currentMasterGain
         let asmrOutR = proxR * currentASMRGain * currentMasterGain
@@ -2349,19 +2642,28 @@ fileprivate struct BinauralDSPKernel {
     }
 
     private mutating func updatePresenceFilters() {
-        // Ear-Proximity High-Shelf Presence Boost (3.5 kHz - 11 kHz)
+        // Ear-Proximity High-Shelf Presence Boost (3.5 kHz - 11 kHz) + Binaural EQ Preset Contour
         // Gives near-ear micro-detail extra tingle when panned close to Left or Right ear.
-        let baseShelfDB = smoothEarProximity * 4.8
-        let panBias = activePan * smoothBinauralWidth * smoothEarProximity * 1.15
-        let shelfL = max(0.0, baseShelfDB - panBias)
-        let shelfR = max(0.0, baseShelfDB + panBias)
-        let airL = max(0.0, smoothEarProximity * 2.2 - panBias * 0.5)
-        let airR = max(0.0, smoothEarProximity * 2.2 + panBias * 0.5)
+        let baseShelfDB: Float = smoothEarProximity * 4.8 + smoothEQPresenceDeltaDB
+        let panBias: Float = activePan * smoothBinauralWidth * smoothEarProximity * 1.15
+        let shelfL: Float = min(max(baseShelfDB - panBias, -9.0), 10.5)
+        let shelfR: Float = min(max(baseShelfDB + panBias, -9.0), 10.5)
+        let baseAirDB: Float = smoothEarProximity * 2.2 + smoothEQAirDeltaDB
+        let airL: Float = min(max(baseAirDB - panBias * 0.5, -10.0), 10.5)
+        let airR: Float = min(max(baseAirDB + panBias * 0.5, -10.0), 10.5)
 
-        earShelfL.configureHighShelf(frequency: 3_900.0, gainDB: shelfL, slope: 0.72, sampleRate: sampleRate)
-        earShelfR.configureHighShelf(frequency: 3_900.0, gainDB: shelfR, slope: 0.72, sampleRate: sampleRate)
-        earAirPeakL.configurePeakingEQ(frequency: 9_200.0, q: 0.9, gainDB: airL, sampleRate: sampleRate)
-        earAirPeakR.configurePeakingEQ(frequency: 9_200.0, q: 0.9, gainDB: airR, sampleRate: sampleRate)
+        let shelfFreq: Float = targetEQPresetIndex == 1 ? 4_200.0 : 3_900.0
+        let airFreq: Float = targetEQPresetIndex == 1 ? 8_600.0 : 9_200.0
+        let crispQ: Float = targetEQPresetIndex == 2 ? 2.1 : 1.25
+
+        earShelfL.configureHighShelf(frequency: shelfFreq, gainDB: shelfL, slope: 0.72, sampleRate: sampleRate)
+        earShelfR.configureHighShelf(frequency: shelfFreq, gainDB: shelfR, slope: 0.72, sampleRate: sampleRate)
+        earAirPeakL.configurePeakingEQ(frequency: airFreq, q: 0.9, gainDB: airL, sampleRate: sampleRate)
+        earAirPeakR.configurePeakingEQ(frequency: airFreq, q: 0.9, gainDB: airR, sampleRate: sampleRate)
+        eqLowBodyL.configurePeakingEQ(frequency: 245.0, q: 0.72, gainDB: smoothEQLowGainDB, sampleRate: sampleRate)
+        eqLowBodyR.configurePeakingEQ(frequency: 245.0, q: 0.72, gainDB: smoothEQLowGainDB, sampleRate: sampleRate)
+        eqCrispPeakL.configurePeakingEQ(frequency: 5_400.0, q: crispQ, gainDB: smoothEQCrispPeakDB, sampleRate: sampleRate)
+        eqCrispPeakR.configurePeakingEQ(frequency: 5_400.0, q: crispQ, gainDB: smoothEQCrispPeakDB, sampleRate: sampleRate)
     }
 
     // MARK: - Telemetry Snapshot Builder
@@ -2494,7 +2796,7 @@ fileprivate struct BinauralITDScatterRing64 {
     }
 
     @inline(__always)
-    mutating func scatterAdd(sample: Float, rawPan: Float, binauralWidth: Float) {
+    mutating func scatterAdd(sample: Float, rawPan: Float, binauralWidth: Float, itdScale: Float = 1.0) {
         if abs(sample) < 1e-12 { return }
 
         let effPan = min(max(rawPan * binauralWidth, -1.0), 1.0)
@@ -2506,8 +2808,10 @@ fileprivate struct BinauralITDScatterRing64 {
         let gainL = cpL * 0.94 + cpR * 0.06
         let gainR = cpR * 0.94 + cpL * 0.06
 
-        // Real sub-millisecond ITD up to 24 samples (~0.544 ms at 44.1 kHz)
-        let itd = min(24, Int(abs(effPan) * 24.0 + 0.5))
+        // Real sub-millisecond ITD up to 24 samples (~0.544 ms standard, up to 30 samples in Close Whisper)
+        let safeScale = min(max(itdScale, 0.75), 1.25)
+        let maxITD = min(30, Int(24.0 * safeScale + 0.5))
+        let itd = min(maxITD, Int(abs(effPan) * 24.0 * safeScale + 0.5))
         let delayL = effPan > 0.0 ? itd : 0
         let delayR = effPan < 0.0 ? itd : 0
 
@@ -2830,7 +3134,7 @@ fileprivate struct BiquadFilter {
 
     mutating func configurePeakingEQ(frequency: Float, q: Float, gainDB: Float, sampleRate: Float) {
         let safeSR = max(sampleRate, 8_000.0)
-        let f = min(max(frequency.isFinite ? frequency : 8_000.0, 200.0), safeSR * 0.44)
+        let f = min(max(frequency.isFinite ? frequency : 8_000.0, 80.0), safeSR * 0.44)
         let safeGain = min(max(gainDB.isFinite ? gainDB : 0.0, -12.0), 12.0)
         if abs(safeGain) < 0.05 {
             b0 = 1.0; b1 = 0.0; b2 = 0.0; a1 = 0.0; a2 = 0.0
@@ -2901,7 +3205,12 @@ fileprivate struct ModalVoice {
     }
 
     @inline(__always)
-    mutating func processInto(whiteNoise: Float, width: Float, ring: inout BinauralITDScatterRing64) {
+    mutating func processInto(
+        whiteNoise: Float,
+        width: Float,
+        itdScale: Float = 1.0,
+        ring: inout BinauralITDScatterRing64
+    ) {
         guard active else { return }
         if delaySamples > 0 {
             delaySamples -= 1
@@ -2914,7 +3223,7 @@ fileprivate struct ModalVoice {
         if (e1 + e2 + e3 + e4 + noiseEnv) < 0.0002 {
             active = false
         }
-        ring.scatterAdd(sample: s, rawPan: pan, binauralWidth: width)
+        ring.scatterAdd(sample: s, rawPan: pan, binauralWidth: width, itdScale: itdScale)
     }
 }
 
@@ -2947,19 +3256,24 @@ fileprivate struct ModalVoiceBank12 {
     }
 
     @inline(__always)
-    mutating func processIntoBinauralRing(whiteNoise: Float, width: Float, ring: inout BinauralITDScatterRing64) {
-        v0.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        v1.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        v2.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        v3.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        v4.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        v5.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        v6.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        v7.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        v8.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        v9.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        v10.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        v11.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
+    mutating func processIntoBinauralRing(
+        whiteNoise: Float,
+        width: Float,
+        itdScale: Float = 1.0,
+        ring: inout BinauralITDScatterRing64
+    ) {
+        v0.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        v1.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        v2.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        v3.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        v4.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        v5.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        v6.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        v7.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        v8.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        v9.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        v10.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        v11.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
     }
 }
 
@@ -3006,7 +3320,12 @@ fileprivate struct FractureBurstVoice {
     }
 
     @inline(__always)
-    mutating func processInto(whiteNoise: Float, width: Float, ring: inout BinauralITDScatterRing64) {
+    mutating func processInto(
+        whiteNoise: Float,
+        width: Float,
+        itdScale: Float = 1.0,
+        ring: inout BinauralITDScatterRing64
+    ) {
         guard active else { return }
         if delaySamples > 0 {
             delaySamples -= 1
@@ -3020,7 +3339,8 @@ fileprivate struct FractureBurstVoice {
         }
 
         // Nonlinear brittle snap shaping: cubic peak sharpening emphasizes glassy micro-transients
-        let signedSq = whiteNoise * whiteNoise * (whiteNoise >= 0.0 ? 1.0 : -1.0)
+        let sign: Float = whiteNoise >= 0.0 ? 1.0 : -1.0
+        let signedSq = whiteNoise * whiteNoise * sign
         let shaped = whiteNoise * (1.0 - brittleness * 0.45) + signedSq * (brittleness * 1.45)
         let sample = filter.process(shaped * env)
 
@@ -3028,7 +3348,7 @@ fileprivate struct FractureBurstVoice {
         if env < 0.0003 {
             active = false
         }
-        ring.scatterAdd(sample: sample, rawPan: pan, binauralWidth: width)
+        ring.scatterAdd(sample: sample, rawPan: pan, binauralWidth: width, itdScale: itdScale)
     }
 }
 
@@ -3061,19 +3381,24 @@ fileprivate struct FractureBurstBank12 {
     }
 
     @inline(__always)
-    mutating func processIntoBinauralRing(whiteNoise: Float, width: Float, ring: inout BinauralITDScatterRing64) {
-        b0.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        b1.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        b2.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        b3.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        b4.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        b5.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        b6.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        b7.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        b8.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        b9.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        b10.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        b11.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
+    mutating func processIntoBinauralRing(
+        whiteNoise: Float,
+        width: Float,
+        itdScale: Float = 1.0,
+        ring: inout BinauralITDScatterRing64
+    ) {
+        b0.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        b1.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        b2.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        b3.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        b4.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        b5.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        b6.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        b7.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        b8.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        b9.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        b10.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        b11.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
     }
 }
 
@@ -3118,7 +3443,12 @@ fileprivate struct MembranePopVoice {
     }
 
     @inline(__always)
-    mutating func processInto(whiteNoise: Float, width: Float, ring: inout BinauralITDScatterRing64) {
+    mutating func processInto(
+        whiteNoise: Float,
+        width: Float,
+        itdScale: Float = 1.0,
+        ring: inout BinauralITDScatterRing64
+    ) {
         guard active else { return }
         if delaySamples > 0 {
             delaySamples -= 1
@@ -3135,7 +3465,7 @@ fileprivate struct MembranePopVoice {
         if sampleIdx >= durationSamples {
             active = false
         }
-        ring.scatterAdd(sample: sample, rawPan: pan, binauralWidth: width)
+        ring.scatterAdd(sample: sample, rawPan: pan, binauralWidth: width, itdScale: itdScale)
     }
 }
 
@@ -3166,16 +3496,21 @@ fileprivate struct MembranePopBank10 {
     }
 
     @inline(__always)
-    mutating func processIntoBinauralRing(whiteNoise: Float, width: Float, ring: inout BinauralITDScatterRing64) {
-        p0.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        p1.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        p2.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        p3.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        p4.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        p5.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        p6.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        p7.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        p8.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
-        p9.processInto(whiteNoise: whiteNoise, width: width, ring: &ring)
+    mutating func processIntoBinauralRing(
+        whiteNoise: Float,
+        width: Float,
+        itdScale: Float = 1.0,
+        ring: inout BinauralITDScatterRing64
+    ) {
+        p0.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        p1.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        p2.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        p3.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        p4.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        p5.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        p6.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        p7.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        p8.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
+        p9.processInto(whiteNoise: whiteNoise, width: width, itdScale: itdScale, ring: &ring)
     }
 }
